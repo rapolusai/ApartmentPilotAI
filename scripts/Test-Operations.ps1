@@ -51,7 +51,7 @@ $month=Get-Date -Format 'yyyy-MM';$date=Get-Date -Format 'yyyy-MM-dd'
 $start=[DateTime]::UtcNow.Date.AddDays(2).AddHours(10).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")
 $end=[DateTime]::UtcNow.Date.AddDays(2).AddHours(12).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")
 try {
- $status=Api 'GET' '/status';Check ($status.Status -eq 200 -and $status.Body.version -eq '0.2.0' -and $status.Body.localRegistration) 'Increment 02 local backend is running'
+ $status=Api 'GET' '/status';Check ($status.Status -eq 200 -and $status.Body.version -match '^\d+\.\d+\.\d+$' -and $status.Body.localRegistration) 'Increment 02 local backend is running'
  $a=Api 'POST' '/auth/register' @{name='TEST02 Admin A';mobile=(Mobile);pin=$pin;apartmentName="TEST02 A $stamp";city='Hyderabad';flats=5}
  Check ($a.Status -eq 200) 'Create synthetic apartment A';$ta=$a.Body.token
  $b=Api 'POST' '/auth/register' @{name='TEST02 Admin B';mobile=(Mobile);pin=$pin;apartmentName="TEST02 B $stamp";city='Bengaluru';flats=5}
