@@ -66,12 +66,12 @@ import java.util.*;
         l.addView(s,new LinearLayout.LayoutParams(1,dp(size)));
     }
     public void heading(LinearLayout l,String title) {
-        gap(l,18);
+        gap(l,12);
         TextView t=text(title,15,true,R.color.ap_ink);
         // TalkBack lets people jump between headings.
         ViewCompat.setAccessibilityHeading(t,true);
         l.addView(t);
-        gap(l,10);
+        gap(l,8);
     }
     /** A clickable row reads as one item ("…, double-tap to open") instead of icon, title and detail separately. */
     private void speakAsOne(ViewGroup row,String description) {
@@ -114,7 +114,7 @@ import java.util.*;
         card.setStrokeWidth(dp(1));
         card.setCardElevation(0);
         LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);
-        cp.bottomMargin=dp(12);
+        cp.bottomMargin=dp(10);
         card.setLayoutParams(cp);
         LinearLayout body=column();
         body.setPadding(dp(16),dp(16),dp(16),dp(16));
@@ -282,12 +282,12 @@ import java.util.*;
         ImageView i=new ImageView(c);
         i.setImageResource(icon);
         i.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        b.addView(i,new LinearLayout.LayoutParams(dp(52),dp(52)));
-        gap(b,15);
-        TextView h=text(title,18,true,R.color.ap_ink);
+        b.addView(i,new LinearLayout.LayoutParams(dp(40),dp(40)));
+        gap(b,8);
+        TextView h=text(title,16,true,R.color.ap_ink);
         h.setGravity(Gravity.CENTER);
         b.addView(h);
-        gap(b,8);
+        gap(b,4);
         TextView p=text(detail,12,false,R.color.ap_muted);
         p.setGravity(Gravity.CENTER);
         b.addView(p);
