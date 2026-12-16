@@ -262,7 +262,7 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
             return;
         }
         sideScroll.setVisibility(View.VISIBLE);
-        side.addView(ui.text(com.rapolus.apartmentpilotai.data.TabletPolicy.sideListTitle(page),13,true,R.color.ap_ink));
+        side.addView(ui.text(com.rapolus.apartmentpilotai.data.TabletPolicy.sideListTitle(page),14,true,R.color.ap_ink));
         ui.gap(side,8);
         LinearLayout card=ui.card(side);
         List<String> paths=new ArrayList<>();
@@ -1315,7 +1315,7 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
         LinearLayout column=ui.column();
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1); p.rightMargin=ui.dp(4); column.setLayoutParams(p);
         LinearLayout card=ui.card(column);
-        card.addView(ui.text(label,10,false,R.color.ap_muted)); ui.gap(card,8);
+        card.addView(ui.text(label,11,false,R.color.ap_muted)); ui.gap(card,8);
         card.addView(ui.text(value,21,true,R.color.ap_ink));
         card.setContentDescription(label+" "+value);card.setFocusable(true);card.setOnClickListener(v->go(route));
         parent.addView(column);
@@ -2229,7 +2229,7 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
             for(int i=0; i<arr.length(); i++) {
                 JSONObject a=arr.getJSONObject(i);
                 LinearLayout c=ui.card(content);
-                c.addView(ui.text(pretty(a.optString("action")),13,true,R.color.ap_ink));
+                c.addView(ui.text(pretty(a.optString("action")),14,true,R.color.ap_ink));
                 ui.note(c,com.rapolus.apartmentpilotai.data.DateText.humanize(a.optString("createdAt"))+(a.isNull("actor")?"":" · by "+a.optString("actor")));
                 if(!a.isNull("afterValue"))ui.note(c,a.optString("afterValue"));
                 ui.button(c,"View activity",R.drawable.ic_arrow_right,false,()->go("audit-detail",a.optString("id")));
