@@ -64,7 +64,7 @@ final class FlatGenerator {
             u.button(now,"These are correct",R.drawable.ic_check,false,keep);
         }
         LinearLayout c=u.card(b);
-        c.addView(u.text("Build your flats",16,true,R.color.ap_ink));
+        c.addView(u.text("Build your flats",14,true,R.color.ap_ink));
         u.gap(c,10);
         JSONObject params=draft.optJSONObject("params")==null?new JSONObject():draft.optJSONObject("params");
         Map<String,int[]> floors=new LinkedHashMap<>(),perFloor=new LinkedHashMap<>();
@@ -115,7 +115,7 @@ final class FlatGenerator {
             }
             drawGrid();
         });
-        summary=u.text("",13,true,R.color.ap_ink);
+        summary=u.text("",14,true,R.color.ap_ink);
         b.addView(summary);
         gridBox=u.column();
         b.addView(gridBox);
@@ -334,7 +334,7 @@ final class FlatGenerator {
             Math.max(min,Math.min(max,value))
         };
         LinearLayout row=u.row();
-        row.addView(u.text(label,13,true,R.color.ap_ink),new LinearLayout.LayoutParams(0,-2,1));
+        row.addView(u.text(label,14,true,R.color.ap_ink),new LinearLayout.LayoutParams(0,-2,1));
         TextView minus=u.text("−",22,true,R.color.ap_ink),plus=u.text("+",22,true,R.color.ap_ink),shown=u.text(String.valueOf(holder[0]),18,true,R.color.ap_ink);
         for(TextView t:new TextView[] {
             minus,plus
@@ -381,7 +381,7 @@ final class FlatGenerator {
         row.setLayoutParams(new FrameLayout.LayoutParams(-2,-2));
         List<TextView> all=new ArrayList<>();
         for(int i=0; i<labels.length; i++) {
-            TextView chip=u.text(labels[i],13,true,R.color.ap_ink);
+            TextView chip=u.text(labels[i],14,true,R.color.ap_ink);
             chip.setPadding(u.dp(16),u.dp(10),u.dp(16),u.dp(10));
             chip.setMinHeight(u.dp(44));
             chip.setGravity(Gravity.CENTER);

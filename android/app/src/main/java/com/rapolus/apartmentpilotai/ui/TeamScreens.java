@@ -283,7 +283,7 @@ public final class TeamScreens {
     private void card(LinearLayout list,JSONObject a) {
         LinearLayout c=ui.card(list);
         LinearLayout top=ui.row();
-        TextView name=ui.text(str(a,"name"),15,true,R.color.ap_ink);
+        TextView name=ui.text(str(a,"name"),14,true,R.color.ap_ink);
         name.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
         top.addView(name);
         TextView status=ui.text(TeamDashboard.statusLabel(str(a,"subscription")),11,true,statusColor(str(a,"subscription")));

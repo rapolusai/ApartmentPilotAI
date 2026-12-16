@@ -2400,7 +2400,7 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
         }
         LinearLayout card=ui.card(content);
         int percent=s.optInt("overallPercent");
-        card.addView(ui.text("Setup "+percent+"% complete",15,true,R.color.ap_ink));
+        card.addView(ui.text("Setup "+percent+"% complete",14,true,R.color.ap_ink));
         ui.gap(card,8);
         ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         bar.setMax(100);

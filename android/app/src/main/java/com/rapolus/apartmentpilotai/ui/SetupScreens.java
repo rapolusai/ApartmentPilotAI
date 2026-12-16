@@ -100,7 +100,7 @@ public final class SetupScreens {
         row.setLayoutParams(new FrameLayout.LayoutParams(-2,-2));
         List<TextView> all=new ArrayList<>();
         for(int i=0; i<labels.length; i++) {
-            TextView chip=u.text(labels[i],13,true,R.color.ap_ink);
+            TextView chip=u.text(labels[i],14,true,R.color.ap_ink);
             chip.setPadding(u.dp(16),u.dp(10),u.dp(16),u.dp(10));
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);
             lp.rightMargin=u.dp(8);
@@ -136,7 +136,7 @@ public final class SetupScreens {
             value
         };
         LinearLayout row=u.row();
-        TextView title=u.text(label,13,true,R.color.ap_ink);
+        TextView title=u.text(label,14,true,R.color.ap_ink);
         row.addView(title,new LinearLayout.LayoutParams(0,-2,1));
         TextView minus=u.text("−",22,true,R.color.ap_ink),plus=u.text("+",22,true,R.color.ap_ink),shown=u.text(String.valueOf(value),18,true,R.color.ap_ink);
         for(TextView t:new TextView[] {
@@ -321,7 +321,7 @@ public final class SetupScreens {
             JSONObject draft=h.pageDraft("setup-blocks");
             int start=draft.optInt("count",Math.max(1,existing.length()));
             LinearLayout c=u.card(b);
-            c.addView(u.text("How many buildings or blocks?",15,true,R.color.ap_ink));
+            c.addView(u.text("How many buildings or blocks?",14,true,R.color.ap_ink));
             u.gap(c,10);
             LinearLayout names=u.column();
             List<EditText> inputs=new ArrayList<>();
@@ -393,7 +393,7 @@ public final class SetupScreens {
             String key=check?"payment_check":"payment";
             if(check&&cashOnly&&!h.pageDraft("setup-payment").optBoolean("edit")) {
                 LinearLayout c=u.card(b);
-                c.addView(u.text("Residents pay in cash",15,true,R.color.ap_ink));
+                c.addView(u.text("Residents pay in cash",14,true,R.color.ap_ink));
                 u.gap(c,4);
                 c.addView(u.text("No UPI ID or bank account has been added yet. Residents pay the Admin or Treasurer in cash, and it is recorded in the app.",12,false,R.color.ap_sub));
                 primary(b,"That's right",()->complete(key));
@@ -418,7 +418,7 @@ public final class SetupScreens {
                 return;
             }
             LinearLayout cash=u.card(b);
-            cash.addView(u.text("Collecting cash?",15,true,R.color.ap_ink));
+            cash.addView(u.text("Collecting cash?",14,true,R.color.ap_ink));
             u.gap(cash,4);
             cash.addView(u.text("Cash works without any details. Add UPI or a bank account now or later in Settings, and residents will see them.",12,false,R.color.ap_sub));
             secondary(b,"Cash only for now · add UPI or bank later",R.drawable.ic_wallet,()-> {
@@ -426,7 +426,7 @@ public final class SetupScreens {
                 complete(key);
             });
             LinearLayout c=u.card(b);
-            c.addView(u.text("UPI or bank (optional)",15,true,R.color.ap_ink));
+            c.addView(u.text("UPI or bank (optional)",14,true,R.color.ap_ink));
             u.gap(c,10);
             Ui.Fields f=new Ui.Fields(u,c);
             f.field("payee","Account name (association)",text(s,"payee"),TEXT);
@@ -498,7 +498,7 @@ public final class SetupScreens {
             {"","","","",""}
         };
         LinearLayout c=u.card(b);
-        c.addView(u.text("How much does each flat pay every month?",15,true,R.color.ap_ink));
+        c.addView(u.text("How much does each flat pay every month?",14,true,R.color.ap_ink));
         u.gap(c,10);
         LinearLayout same=u.column(),bySize=u.column();
         Ui.Fields f=new Ui.Fields(u,same);
@@ -701,7 +701,7 @@ public final class SetupScreens {
             }
         }
         box.addView(u.text(summary.toString(),12,false,R.color.ap_sub));
-        if(allPriced)box.addView(u.text("Total every month: "+Ui.money(total),13,true,R.color.ap_ink));
+        if(allPriced)box.addView(u.text("Total every month: "+Ui.money(total),14,true,R.color.ap_ink));
     }
     private static LinearLayout findChipRow(LinearLayout box) {
         for(int i=0; i<box.getChildCount(); i++)if(box.getChildAt(i) instanceof HorizontalScrollView) {
@@ -739,7 +739,7 @@ public final class SetupScreens {
                 return;
             }
             LinearLayout c=u.card(b);
-            c.addView(u.text("Charge a late fee? (optional)",15,true,R.color.ap_ink));
+            c.addView(u.text("Charge a late fee? (optional)",14,true,R.color.ap_ink));
             u.gap(c,10);
             LinearLayout extra=u.column();
             Ui.Fields f=new Ui.Fields(u,extra);
@@ -758,7 +758,7 @@ public final class SetupScreens {
             c.addView(extra);
             extra.setVisibility(s.optBoolean("lateEnabled")?View.VISIBLE:View.GONE);
             LinearLayout rc=u.card(b);
-            rc.addView(u.text("Reminders",15,true,R.color.ap_ink));
+            rc.addView(u.text("Reminders",14,true,R.color.ap_ink));
             u.gap(rc,6);
             Ui.Fields rf=new Ui.Fields(u,rc);
             rf.check("reminders","Remind residents before the due date",!s.has("reminders")||s.optBoolean("reminders"));
@@ -798,7 +798,7 @@ public final class SetupScreens {
                 return;
             }
             LinearLayout c=u.card(b);
-            c.addView(u.text("How much money does the association have today?",15,true,R.color.ap_ink));
+            c.addView(u.text("How much money does the association have today?",14,true,R.color.ap_ink));
             u.gap(c,4);
             c.addView(u.text("Cash in hand plus the bank balance. Reports and the cashbook start from this amount.",12,false,R.color.ap_sub));
             u.gap(c,12);
@@ -823,7 +823,7 @@ public final class SetupScreens {
     /** "No" completes the step; "Yes" opens the real screen and comes back here with a Done button. */
     private void yesNoScreen(String key,String question,String detail,String no,String yes,String route) {
         LinearLayout c=u.card(b);
-        c.addView(u.text(question,16,true,R.color.ap_ink));
+        c.addView(u.text(question,14,true,R.color.ap_ink));
         u.gap(c,4);
         c.addView(u.text(detail,12,false,R.color.ap_sub));
         boolean visited=h.pageDraft("setup-visit").optString("key").equals(key);
@@ -849,7 +849,7 @@ public final class SetupScreens {
             JSONObject inv=(JSONObject)r;
             if(!inv.optBoolean("valid")||!inv.optBoolean("codeAvailable")) {
                 LinearLayout c=u.card(b);
-                c.addView(u.text("Create your apartment's invite code",15,true,R.color.ap_ink));
+                c.addView(u.text("Create your apartment's invite code",14,true,R.color.ap_ink));
                 u.gap(c,4);
                 c.addView(u.text("Residents enter this code in the app to join. You approve each one.",12,false,R.color.ap_sub));
                 primary(b,"Create invite code",()->h.requestApi("POST","/invites",command(new JSONObject()),x-> {
@@ -888,7 +888,7 @@ public final class SetupScreens {
             {"Your choice","You can delete your account anytime from More → Profile."}
         };
         for(String[] p:points) {
-            c.addView(u.text(p[0],13,true,R.color.ap_ink));
+            c.addView(u.text(p[0],14,true,R.color.ap_ink));
             c.addView(u.text(p[1],12,false,R.color.ap_sub));
             u.gap(c,10);
         }
