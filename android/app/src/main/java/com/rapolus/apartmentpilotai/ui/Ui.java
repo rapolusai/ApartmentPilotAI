@@ -108,11 +108,11 @@ import java.util.*;
     }
     public LinearLayout card(LinearLayout parent) {
         MaterialCardView card=new MaterialCardView(c);
-        card.setRadius(dp(21));
-        card.setCardBackgroundColor(color(R.color.ap_surface));
-        card.setStrokeColor(color(R.color.ap_line));
+        card.setRadius(dp(24));
+        card.setCardBackgroundColor(color(R.color.ap_glass));
+        card.setStrokeColor(color(R.color.ap_glass_stroke));
         card.setStrokeWidth(dp(1));
-        card.setCardElevation(dp(1));
+        card.setCardElevation(0);
         LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);
         cp.bottomMargin=dp(12);
         card.setLayoutParams(cp);
@@ -418,7 +418,7 @@ import java.util.*;
             wrap.setBoxBackgroundMode(TextInputLayout.BOX_BACKGROUND_OUTLINE);
             int fieldRadius=ui.dp(inviteExpiry?11:13);
             wrap.setBoxCornerRadii(fieldRadius,fieldRadius,fieldRadius,fieldRadius);
-            wrap.setBoxBackgroundColor(ui.color(R.color.ap_surface));
+            wrap.setBoxBackgroundColor(ui.color(R.color.ap_glass));
             TextInputEditText edit=new TextInputEditText(wrap.getContext());
             edit.setContentDescription(label);
             edit.setInputType(inputType);
@@ -429,14 +429,14 @@ import java.util.*;
                 wrap.setEndIconMode(TextInputLayout.END_ICON_PASSWORD_TOGGLE);
                 edit.setTransformationMethod(android.text.method.PasswordTransformationMethod.getInstance());
             }
-            edit.setTextSize(ui.sp(inviteExpiry?11.5f:13f));
+            edit.setTextSize(ui.sp(13f));
             edit.setTextColor(ui.color(R.color.ap_ink));
             edit.setMinHeight(ui.dp(inviteExpiry?42:50));
             wrap.addView(edit,new LinearLayout.LayoutParams(-1,-2));
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
             p.bottomMargin=ui.dp(16);
             if(inviteExpiry) {
-                parent.addView(ui.text(label,10,true,R.color.ap_sub));
+                parent.addView(ui.text(label,11,true,R.color.ap_sub));
                 ui.gap(parent,5);
             }
             parent.addView(wrap,p);
@@ -498,7 +498,7 @@ import java.util.*;
             wrap.setHint(label);
             int fieldRadius=ui.dp(13);
             wrap.setBoxCornerRadii(fieldRadius,fieldRadius,fieldRadius,fieldRadius);
-            wrap.setBoxBackgroundColor(ui.color(R.color.ap_surface));
+            wrap.setBoxBackgroundColor(ui.color(R.color.ap_glass));
             com.google.android.material.textfield.MaterialAutoCompleteTextView box=new com.google.android.material.textfield.MaterialAutoCompleteTextView(wrap.getContext());
             box.setInputType(android.text.InputType.TYPE_NULL);
             box.setTextSize(ui.sp(13));

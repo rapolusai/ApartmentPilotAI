@@ -20,4 +20,9 @@
  <color name="ap_violet">#c5b7f0</color>
  <color name="ap_vbg">#302b42</color>
  <color name="ap_body">#08110e</color>
+<color name="ap_glass">#1FFFFFFF</color>
+ <color name="ap_glass_stroke">#2EFFFFFF</color>
+ <color name="ap_glow_lime">#26d6ed99</color>
+ <color name="ap_glow_green">#33a9d69b</color>
+ <color name="ap_glow_mint">#66243f30</color>
 </resources>

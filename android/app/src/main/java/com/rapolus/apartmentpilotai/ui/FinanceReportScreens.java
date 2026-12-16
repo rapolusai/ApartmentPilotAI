@@ -52,7 +52,7 @@ public final class FinanceReportScreens {
             categories.sort(Map.Entry.<String,BigDecimal>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()));
             LinearLayout chart=u.card(b);
             chart.addView(u.text("Total paid",11,false,R.color.ap_muted));
-            chart.addView(u.text(Ui.money(total),35,true,R.color.ap_ink));
+            chart.addView(u.text(Ui.money(total),32,true,R.color.ap_ink));
             u.gap(chart,18);
             if(categories.isEmpty())u.note(chart,"No spending this month");
             for(Map.Entry<String,BigDecimal> category:categories) {

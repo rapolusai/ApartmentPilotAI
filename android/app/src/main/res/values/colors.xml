@@ -21,4 +21,9 @@
  <color name="ap_vbg">#f0ecfb</color>
  <color name="ap_body">#e8ece7</color>
  <color name="app_icon_background">#0b1220</color>
+<color name="ap_glass">#B3FFFFFF</color>
+ <color name="ap_glass_stroke">#E6FFFFFF</color>
+ <color name="ap_glow_lime">#99dfefa7</color>
+ <color name="ap_glow_green">#33276e4a</color>
+ <color name="ap_glow_mint">#99c8e6d4</color>
 </resources>

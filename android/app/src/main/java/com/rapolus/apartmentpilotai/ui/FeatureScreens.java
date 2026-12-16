@@ -319,7 +319,7 @@ import java.util.*;
         u.button(b,label,R.drawable.ic_check,true,()->safe(action));
     }
     private void compactInviteButton(com.google.android.material.button.MaterialButton button) {
-        button.setTextSize(11.5f);
+        button.setTextSize(12);
         button.setMinHeight(u.dp(41));
         button.setCornerRadius(u.dp(13));
         button.setIconSize(u.dp(16));
@@ -588,7 +588,7 @@ import java.util.*;
                     JSONObject bill=billsByFlat.get(f.optString("id"));
                     if(f.optBoolean("active")&&bill!=null)state=bill.optBoolean("inReview")?"In review":new BigDecimal(bill.optString("paid","0")).compareTo(new BigDecimal(bill.optString("amount","0")))<0?"Unpaid":"Paid";
                     LinearLayout holder=u.column();com.google.android.material.button.MaterialButton choice=u.button(holder,f.optString("label")+"\n"+state,0,false,()->go("flat",f.optString("id")));
-                    choice.setAllCaps(false);choice.setTextSize(11.5f);choice.setMaxLines(2);choice.setEllipsize(android.text.TextUtils.TruncateAt.END);choice.setPadding(u.dp(2),u.dp(2),u.dp(2),u.dp(2));
+                    choice.setAllCaps(false);choice.setTextSize(12);choice.setMaxLines(2);choice.setEllipsize(android.text.TextUtils.TruncateAt.END);choice.setPadding(u.dp(2),u.dp(2),u.dp(2),u.dp(2));
                     choice.setContentDescription("Open flat "+f.optString("label"));holder.removeView(choice);
                     GridLayout.LayoutParams p=new GridLayout.LayoutParams();p.width=0;p.height=u.dp(82);p.columnSpec=GridLayout.spec(GridLayout.UNDEFINED,1f);p.setMargins(u.dp(3),u.dp(3),u.dp(3),u.dp(3));grid.addView(choice,p);
                 }
@@ -612,7 +612,7 @@ import java.util.*;
         if(id.isEmpty()) {u.empty(b,R.drawable.ic_building,"No flat selected","Choose a flat from the Flats page.");return;}
         get("/ops/flats/"+id,r-> {
             JSONObject f=(JSONObject)r;
-            LinearLayout c=card();c.addView(u.text(f.optString("label"),28,true,R.color.ap_ink));
+            LinearLayout c=card();c.addView(u.text(f.optString("label"),32,true,R.color.ap_ink));
             u.kv(c,"Status",f.optBoolean("active")?"Active":"Inactive");u.kv(c,"Block",f.optString("block"));u.kv(c,"Floor",f.optString("floor"));u.kv(c,"Occupancy",f.optBoolean("occupied")?"Occupied":"Vacant");
             u.kv(c,"Resident",f.isNull("memberId")?"Not assigned":val(f,"name"));u.kv(c,"Account",f.isNull("memberId")?"Available":friendly(f.optString("status")));
             u.button(b,"Edit flat",R.drawable.ic_settings,false,()->go("flat-form",f.optString("id")));
@@ -934,7 +934,7 @@ import java.util.*;
                 hintIcon.setImageResource(R.drawable.ic_key);
                 hintIcon.setImageTintList(android.content.res.ColorStateList.valueOf(u.color(R.color.ap_pine)));
                 hint.addView(hintIcon,new LinearLayout.LayoutParams(u.dp(14),u.dp(14)));
-                TextView hintText=u.text("A new code revokes the previous code. Existing approved accounts keep access.",9,false,R.color.ap_sub);
+                TextView hintText=u.text("A new code revokes the previous code. Existing approved accounts keep access.",11,false,R.color.ap_sub);
                 LinearLayout.LayoutParams hintTextParams=new LinearLayout.LayoutParams(0,-2,1);
                 hintTextParams.setMarginStart(u.dp(10));
                 hint.addView(hintText,hintTextParams);
@@ -1710,9 +1710,9 @@ import java.util.*;
         get("/notices/"+id,r-> {
             JSONObject n=(JSONObject)r;
             LinearLayout c=card();
-            c.addView(u.text(n.optString("title"),24,true,R.color.ap_ink));
+            c.addView(u.text(n.optString("title"),22,true,R.color.ap_ink));
             u.note(c,friendly(n.optString("audience"))+" · "+friendly(n.optString("status")));
-            c.addView(u.text(n.optString("body"),15,false,R.color.ap_sub));
+            c.addView(u.text(n.optString("body"),14,false,R.color.ap_sub));
             fileLink("NOTICE",id);
             if(h.isStaff()) {
                 if(n.optString("status").equals("DRAFT")) {
@@ -1804,8 +1804,8 @@ import java.util.*;
             JSONObject n=(JSONObject)r;
             LinearLayout cover=card();
             u.kv(cover,"Type",friendly(n.optString("noticeType","GENERAL")));
-            cover.addView(u.text(n.optString("title"),24,true,R.color.ap_ink));
-            cover.addView(u.text(n.optString("body"),15,false,R.color.ap_sub));
+            cover.addView(u.text(n.optString("title"),22,true,R.color.ap_ink));
+            cover.addView(u.text(n.optString("body"),14,false,R.color.ap_sub));
             LinearLayout delivery=card();
             u.kv(delivery,"Audience",friendly(n.optString("audience")));
             u.kv(delivery,"Recipients",n.optInt("recipientCount")+" active accounts");
@@ -2758,7 +2758,7 @@ import java.util.*;
             for(int i=0;i<3;i++) {
                 LinearLayout c=card();
                 u.kv(c,"Category "+categories[i],s.optString("category").equals(categories[i])?"Your plan":"Whole apartment");
-                c.addView(u.text("₹"+prices[i]+" / month",28,true,R.color.ap_ink));
+                c.addView(u.text("₹"+prices[i]+" / month",32,true,R.color.ap_ink));
                 u.note(c,ranges[i]);
             }
             u.note(b,"Software subscription is separate from maintenance. No GST is charged.");

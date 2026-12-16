@@ -79,7 +79,6 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
         side=findViewById(R.id.side);
         sideScroll=findViewById(R.id.sideScroll);
         nav=findViewById(R.id.navigation);
-        nav.setBackgroundColor(ui.color(R.color.ap_surface));
         ViewCompat.setOnApplyWindowInsetsListener(nav,(v,insets)->insets);
         title=findViewById(R.id.title);
         subtitle=findViewById(R.id.subtitle);
@@ -1839,10 +1838,10 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
         request("GET","/receipts/"+id,null,r-> {
             JSONObject p=(JSONObject)r;
             LinearLayout c=ui.card(content);
-            c.addView(ui.text(p.optString("apartmentName"),20,true,R.color.ap_ink));
+            c.addView(ui.text(p.optString("apartmentName"),22,true,R.color.ap_ink));
             ui.gap(c,15);
             c.addView(ui.text(p.optBoolean("reversed")?"REVERSED · original receipt":"PAID",13,true,p.optBoolean("reversed")?R.color.ap_red:R.color.ap_green));
-            c.addView(ui.text(Ui.money(p.opt("amount")),35,true,R.color.ap_ink));
+            c.addView(ui.text(Ui.money(p.opt("amount")),32,true,R.color.ap_ink));
             ui.kv(c,"Flat",p.optString("flatLabel"));
             ui.kv(c,"Month",p.optString("billingMonth").length()>=7?YearMonth.parse(p.optString("billingMonth").substring(0,7)).format(DateTimeFormatter.ofPattern("MMMM uuuu",Locale.ENGLISH)):p.optString("billingMonth"));
             ui.kv(c,"Mode",pretty(p.optString("mode")));
@@ -2022,7 +2021,7 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
                 return;
             }
             LinearLayout c=ui.card(content);
-            c.addView(ui.text(m.optString("name"),24,true,R.color.ap_ink));
+            c.addView(ui.text(m.optString("name"),22,true,R.color.ap_ink));
             ui.kv(c,"Mobile",m.optString("mobile"));
             ui.kv(c,"Flat",m.isNull("flatLabel")?"—":m.optString("flatLabel"));
             ui.kv(c,"Role",pretty(m.optString("role")));
@@ -2168,7 +2167,7 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
                 return;
             }
             LinearLayout c=ui.card(content);
-            c.addView(ui.text(n.optString("title"),23,true,R.color.ap_ink));
+            c.addView(ui.text(n.optString("title"),22,true,R.color.ap_ink));
             ui.note(c,"All flats · "+pretty(n.optString("status")));
             c.addView(ui.text(n.optString("body"),14,false,R.color.ap_sub));
             if(staff()&&"DRAFT".equals(n.optString("status")))ui.button(content,"Publish",R.drawable.ic_notice,true,()->ui.confirm("Publish to all flats?","This adds the notice to every active account's in-app inbox. Push is not connected yet.","Publish",()->request("POST","/notices/"+id+"/publish",json(),x->render())));
@@ -2214,7 +2213,7 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
         request("GET","/notifications/"+id,null,r->{
             JSONObject n=(JSONObject)r;
             LinearLayout c=ui.card(content);
-            c.addView(ui.text(n.optString("title"),20,true,R.color.ap_ink));
+            c.addView(ui.text(n.optString("title"),22,true,R.color.ap_ink));
             ui.note(c,n.optString("createdAt"));
             c.addView(ui.text(n.optString("body"),14,false,R.color.ap_sub));
             ui.button(content,"View related record",R.drawable.ic_check,true,()->{
@@ -2256,7 +2255,7 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
         header("My profile");
         JSONObject a=api.account();
         LinearLayout c=ui.card(content);
-        c.addView(ui.text(a.optString("name"),25,true,R.color.ap_ink));
+        c.addView(ui.text(a.optString("name"),22,true,R.color.ap_ink));
         ui.kv(c,"Apartment",a.optString("apartmentName"));
         ui.kv(c,"Mobile",a.optString("mobile"));
         ui.kv(c,"Role",pretty(a.optString("role")));

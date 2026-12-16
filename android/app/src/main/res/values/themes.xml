@@ -4,7 +4,7 @@
   <item name="colorSecondary">@color/ap_lime</item><item name="colorOnSecondary">@color/ap_onlime</item>
   <item name="colorSurface">@color/ap_surface</item><item name="colorOnSurface">@color/ap_ink</item>
   <item name="android:windowLightStatusBar">true</item><item name="android:windowActionModeOverlay">true</item>
-  <item name="android:windowBackground">@color/ap_bg</item><item name="android:fontFamily">sans</item>
+  <item name="android:windowBackground">@drawable/bg_page</item><item name="android:fontFamily">sans</item>
   <item name="materialAlertDialogTheme">@style/ThemeOverlay.Ap.Dialog</item>
  </style>
  <!-- Pop-ups: clear white card, bold pine title, filled pine action and a darker backdrop so they stand out. -->
