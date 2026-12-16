@@ -154,7 +154,11 @@ import java.util.*;
         b.setMinHeight(dp(48));
         b.setInsetTop(0);
         b.setInsetBottom(0);
-        b.setBackgroundTintList(ColorStateList.valueOf(color(primary?R.color.ap_pine:R.color.ap_soft)));
+        b.setBackgroundTintList(ColorStateList.valueOf(color(primary?R.color.ap_pine:R.color.ap_glass)));
+        if(!primary) {
+            b.setStrokeColor(ColorStateList.valueOf(color(R.color.ap_glass_stroke)));
+            b.setStrokeWidth(dp(1));
+        }
         b.setTextColor(color(primary?R.color.ap_bg:R.color.ap_ink));
         b.setIconTint(ColorStateList.valueOf(color(primary?R.color.ap_bg:R.color.ap_ink)));
         if(risky(title)) {
