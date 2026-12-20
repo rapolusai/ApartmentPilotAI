@@ -1,5 +1,4 @@
 package com.rapolus.apartmentpilotai.ui;
-import android.app.AlertDialog;
 import android.graphics.Paint;
 import android.graphics.drawable.GradientDrawable;
 import android.text.InputType;
@@ -270,7 +269,7 @@ final class FlatGenerator {
         :new String[] {
             "Rename",vacant?"Mark occupied":"Mark vacant","Remove (shop, office or no flat)"
         };
-        new AlertDialog.Builder(u.c).setTitle("Flat "+f.optString("label")).setItems(options,(d,which)-> {
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(u.c).setTitle("Flat "+f.optString("label")).setItems(options,(d,which)-> {
             try {
                 if(removed)f.put("removed",false);
                 else if(which==0) {
@@ -293,7 +292,7 @@ final class FlatGenerator {
         input.setFilters(new android.text.InputFilter[] {
             new android.text.InputFilter.LengthFilter(20)
         });
-        new AlertDialog.Builder(u.c).setTitle("New flat number").setView(input).setPositiveButton("Save",(d,w)-> {
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(u.c).setTitle("New flat number").setView(input).setPositiveButton("Save",(d,w)-> {
             String label=input.getText().toString().trim().toUpperCase(Locale.ROOT);
             if(!label.matches("[A-Z0-9][A-Z0-9 /-]{0,19}")) {
                 h.problem("Use letters, numbers, - or / for the flat number.");
@@ -312,7 +311,7 @@ final class FlatGenerator {
         EditText input=new EditText(u.c);
         input.setHint("Flat number, for example "+(floor==0?"G05":(floor*100+9)));
         input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
-        new AlertDialog.Builder(u.c).setTitle("Add a flat").setView(input).setPositiveButton("Add",(d,w)-> {
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(u.c).setTitle("Add a flat").setView(input).setPositiveButton("Add",(d,w)-> {
             String label=input.getText().toString().trim().toUpperCase(Locale.ROOT);
             if(!label.matches("[A-Z0-9][A-Z0-9 /-]{0,19}")) {
                 h.problem("Use letters, numbers, - or / for the flat number.");
