@@ -18,7 +18,9 @@ public final class ReportPdf {
     private static final float W=595,H=842,M=36,CONTENT=W-2*M,BOTTOM=H-48;
     private static final int PINE=0xff174c40,PINE2=0xff24594a,INK=0xff1b2c28,MUTED=0xff606c65,RULE=0xffe1e6dd,BAND=0xfff6f7f3,
         MINT=0xffe9f4ed,GREEN=0xff276e4a,AMBER=0xff906012,AMBG=0xfffff1d6,RED=0xffb24840,REDBG=0xfffdece6,BLUE=0xff466da8,BLUEBG=0xffeaf0fc,
-        VIOLET=0xff7662a7,VBG=0xfff0ecfb,HEAD_SUB=0xffc3d7c6,HEAD_META=0xffd3e0d4,WHITE=0xffffffff;
+        VIOLET=0xff7662a7,VBG=0xfff0ecfb,HEAD_SUB=0xffc3d7c6,HEAD_META=0xffd3e0d4,WHITE=0xffffffff,TINT=0xfff2f8f4;
+    // Summary cards cycle through the app's status tints so each figure reads at a glance: {background, accent}.
+    private static final int[][] CARD_TONES={{MINT,GREEN},{BLUEBG,BLUE},{AMBG,AMBER},{VBG,VIOLET}};
 
     /** One report: header facts plus the blocks drawn in order. */
     public static final class Doc {
@@ -250,8 +252,13 @@ public final class ReportPdf {
                 }
                 float x=M+col*(w+gap);
                 boolean hl=i==b.highlight;
-                round(x,y,x+w,y+h,6,hl?MINT:WHITE,hl?0xffcfe5d6:RULE);
-                text(b.items[i][0].toUpperCase(Locale.ROOT),x+9,y+15,7,bold,MUTED,false,w-18);
+                int[] tone=CARD_TONES[i%CARD_TONES.length];
+                if(hl)round(x,y,x+w,y+h,6,PINE,0);
+                else {
+                    round(x,y,x+w,y+h,6,tone[0],0);
+                    round(x,y,x+4,y+h,2,tone[1],0);
+                }
+                text(b.items[i][0].toUpperCase(Locale.ROOT),x+9,y+15,7,bold,hl?HEAD_SUB:tone[1],false,w-18);
                 float size=13.5f;
                 p.setTypeface(bold);
                 p.setTextSize(size);
@@ -259,13 +266,14 @@ public final class ReportPdf {
                     size-=0.5f;
                     p.setTextSize(size);
                 }
-                text(b.items[i][1],x+9,y+36,size,bold,INK,false,w-18);
+                text(b.items[i][1],x+9,y+36,size,bold,hl?WHITE:INK,false,w-18);
             }
             y+=h;
         }
         void section(Section b) {
             need(48); // keep a heading with at least the first line under it
-            text(b.title.toUpperCase(Locale.ROOT),M,y+8,8.5f,bold,PINE,false,CONTENT);
+            round(M,y-2,M+4,y+10,2,GREEN,0);
+            text(b.title.toUpperCase(Locale.ROOT),M+10,y+8,8.5f,bold,PINE,false,CONTENT-10);
             fill(M,y+13,W-M,y+14.5f,PINE);
             y+=24;
         }
@@ -276,7 +284,7 @@ public final class ReportPdf {
             for(int i=0;i<widths.length;i++)widths[i]=CONTENT*t.weights[i]/sum;
             float pad=6,line=11.5f;
             tableHeader(t,widths,pad);
-            for(int r=0;r<t.rows.size();r++)tableRow(t,t.rows.get(r),widths,pad,line,r%2==1?BAND:WHITE,false);
+            for(int r=0;r<t.rows.size();r++)tableRow(t,t.rows.get(r),widths,pad,line,r%2==1?TINT:WHITE,false);
             if(t.total!=null)tableRow(t,t.total,widths,pad,line,MINT,true);
         }
         void tableHeader(Table t,float[] widths,float pad) {
@@ -358,11 +366,13 @@ public final class ReportPdf {
         void details(Details b) {
             p.setTextSize(9);
             float keyW=CONTENT*0.42f,valueW=CONTENT-keyW;
+            int index=0;
             for(String[] r:b.rows) {
                 p.setTypeface(bold);
                 List<String> value=ReportText.wrap(r[1],valueW-4,p::measureText);
                 float h=value.size()*12+10;
                 need(h);
+                if(index++%2==1)fill(M,y,W-M,y+h,TINT);
                 fill(M,y+h-0.6f,W-M,y+h,RULE);
                 text(r[0],M,y+13,9,regular,MUTED,false,keyW-6);
                 for(int k=0;k<value.size();k++)text(value.get(k),W-M,y+13+k*12,9,bold,INK,true,valueW);
@@ -372,7 +382,7 @@ public final class ReportPdf {
         void amount(Amount b) {
             need(78);
             text(b.label.toUpperCase(Locale.ROOT),M,y+10,7.5f,bold,MUTED,false,CONTENT*0.6f);
-            text(ReportText.money(b.value),M,y+40,28,bold,INK,false,CONTENT*0.66f);
+            text(ReportText.money(b.value),M,y+40,28,bold,b.problem?RED:PINE,false,CONTENT*0.66f);
             text(ReportText.words(b.value),M,y+56,8.5f,regular,MUTED,false,CONTENT*0.66f);
             if(b.stamp!=null&&!b.stamp.isEmpty()&&c!=null) {
                 int color=b.problem?RED:GREEN;
