@@ -261,13 +261,19 @@ import java.util.*;
         shape.setColor(color(background));
         shape.setCornerRadius(dp(999));
         badge.setBackground(shape);
+        meta.setGravity(Gravity.CENTER_VERTICAL);
         meta.addView(badge,new LinearLayout.LayoutParams(-2,-2));
-        if(detail!=null&&!detail.isEmpty()) {
+        boolean longDetail=detail!=null&&detail.length()>24;
+        if(detail!=null&&!detail.isEmpty()&&!longDetail) {
             TextView amount=text(" · "+detail,13,false,R.color.ap_muted);
             amount.setGravity(Gravity.CENTER_VERTICAL);
             meta.addView(amount,new LinearLayout.LayoutParams(-2,-2));
         }
         texts.addView(meta);
+        if(longDetail) {
+            gap(texts,4);
+            texts.addView(text(detail,13,false,R.color.ap_muted));
+        }
         r.addView(texts);
         if(action!=null) {
             ImageView chevron=new ImageView(c);

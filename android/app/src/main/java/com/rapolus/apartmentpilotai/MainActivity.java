@@ -2401,7 +2401,13 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
             ui.gap(banner,4);
             banner.addView(ui.text(next.optString("title"),16,true,R.color.ap_onlime));
             if(!next.optString("detail").isEmpty())banner.addView(ui.text(next.optString("detail"),12,false,R.color.ap_onlime));
-            ui.button(banner,"Do it now",R.drawable.ic_arrow_right,true,()->spotlight(next.optString("route"),next.optString("target"),next.optString("tip"),"next-"+next.optString("key")));
+            com.google.android.material.button.MaterialButton doIt=ui.button(banner,"Do it now",R.drawable.ic_arrow_right,true,()->spotlight(next.optString("route"),next.optString("target"),next.optString("tip"),"next-"+next.optString("key")));
+            if((getResources().getConfiguration().uiMode&android.content.res.Configuration.UI_MODE_NIGHT_MASK)==android.content.res.Configuration.UI_MODE_NIGHT_YES) {
+                // Dark theme: the primary button is lime, so on the lime banner it disappeared. Use the banner's ink instead.
+                doIt.setBackgroundTintList(android.content.res.ColorStateList.valueOf(ui.color(R.color.ap_onlime)));
+                doIt.setTextColor(ui.color(R.color.ap_lime));
+                doIt.setIconTint(android.content.res.ColorStateList.valueOf(ui.color(R.color.ap_lime)));
+            }
             content.addView(banner);
             ui.gap(content,12);
         }
