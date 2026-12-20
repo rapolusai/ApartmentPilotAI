@@ -1291,15 +1291,15 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
                 ProgressBar collection=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
                 collection.setProgress(Math.max(0,Math.min(100,percent)));
                 collection.setProgressTintList(android.content.res.ColorStateList.valueOf(ui.color(R.color.ap_lime)));
-                collection.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff447568));
+                collection.setProgressTintList(android.content.res.ColorStateList.valueOf(ui.color(R.color.ap_green)));
+                collection.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(ui.color(R.color.ap_line)));
                 collection.setContentDescription(percent+" percent collected");
                 hero.addView(collection,new LinearLayout.LayoutParams(-1,ui.dp(8)));
                 ui.gap(hero,10);
-                TextView footer=ui.text(paid.size()+" paid / "+flats.size()+" billed flats     "+percent+"% collected",11,true,R.color.ap_bg);
-                footer.setTextColor(0xfff1f8ed); hero.addView(footer);
+                hero.addView(ui.text(paid.size()+" paid / "+flats.size()+" billed flats     "+percent+"% collected",11,true,R.color.ap_sub));
                 LinearLayout metrics=ui.row();
-                homeMetric(metrics,"Outstanding",Ui.money(j.opt("outstanding")),"outstanding");
-                homeMetric(metrics,"Available balance",Ui.money(j.opt("closing")),"reports");
+                homeMetric(metrics,"Outstanding",Ui.money(j.opt("outstanding")),"outstanding",R.drawable.ic_clock,R.color.ap_tile_amber,R.color.ap_amber);
+                homeMetric(metrics,"Available balance",Ui.money(j.opt("closing")),"reports",R.drawable.ic_wallet,R.color.ap_tile_lime,R.color.ap_green);
                 content.addView(metrics);
                 if(j.optLong("pendingPayments")>0)ui.button(content,(j.optLong("pendingPayments")==1?"1 payment needs":j.optLong("pendingPayments")+" payments need")+" your review",R.drawable.ic_check,false,()->go("approvals"));
                 homeActions(true);
@@ -1311,11 +1311,12 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
         );
     }
     private String monthLabel() {return YearMonth.parse(month).format(DateTimeFormatter.ofPattern("MMMM",Locale.ENGLISH));}
-    private void homeMetric(LinearLayout parent,String label,String value,String route) {
+    private void homeMetric(LinearLayout parent,String label,String value,String route,int icon,int fill,int ink) {
         LinearLayout column=ui.column();
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1); p.rightMargin=ui.dp(4); column.setLayoutParams(p);
         LinearLayout card=ui.card(column);
-        card.addView(ui.text(label,11,false,R.color.ap_muted)); ui.gap(card,8);
+        card.addView(ui.badge(icon,fill,ink,32),new LinearLayout.LayoutParams(ui.dp(32),ui.dp(32))); ui.gap(card,10);
+        card.addView(ui.text(label,11,false,R.color.ap_muted)); ui.gap(card,6);
         card.addView(ui.text(value,21,true,R.color.ap_ink));
         card.setContentDescription(label+" "+value);card.setFocusable(true);card.setOnClickListener(v->go(route));
         parent.addView(column);
@@ -1325,14 +1326,19 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
         String[] labels=management?new String[]{"Dues","Expense","Notice",admin()?"Invite":"Report"}:new String[]{"History","Report issue","My requests","Contacts"};
         String[] routes=management?new String[]{"dues","expense-form","notice-form",admin()?"invite":"reports"}:new String[]{"history","issue-categories","complaints","contacts"};
         int[] icons=management?new int[]{R.drawable.ic_receipt,R.drawable.ic_expense,R.drawable.ic_notice,admin()?R.drawable.ic_users:R.drawable.ic_report}:new int[]{R.drawable.ic_receipt,R.drawable.ic_tools,R.drawable.ic_tools,R.drawable.ic_phone};
+        // Each shortcut is a small glass tile with a tinted icon badge, like the ColorOS quick tiles.
+        int[] fills={R.color.ap_tile_lime,R.color.ap_tile_amber,R.color.ap_tile_blue,R.color.ap_tile_violet};
+        int[] inks={R.color.ap_green,R.color.ap_amber,R.color.ap_blue,R.color.ap_violet};
         for(int i=0;i<4;i++) {
             final String route=routes[i];
-            LinearLayout tile=ui.column();tile.setGravity(Gravity.CENTER);tile.setPadding(0,ui.dp(12),0,ui.dp(12));
-            tile.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
-            ImageView icon=new ImageView(this);icon.setImageResource(icons[i]);icon.setImageTintList(android.content.res.ColorStateList.valueOf(ui.color(R.color.ap_pine)));
-            tile.addView(icon,new LinearLayout.LayoutParams(ui.dp(24),ui.dp(24)));ui.gap(tile,7);
+            LinearLayout tile=ui.column();tile.setGravity(Gravity.CENTER);tile.setPadding(ui.dp(4),ui.dp(12),ui.dp(4),ui.dp(12));
+            LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,-2,1);tp.leftMargin=ui.dp(i==0?0:4);tp.rightMargin=ui.dp(i==3?0:4);tp.bottomMargin=ui.dp(10);
+            tile.setLayoutParams(tp);
+            tile.addView(ui.badge(icons[i],fills[i],inks[i],40),new LinearLayout.LayoutParams(ui.dp(40),ui.dp(40)));ui.gap(tile,7);
             TextView label=ui.text(labels[i],10,true,R.color.ap_ink);label.setGravity(Gravity.CENTER);tile.addView(label);
-            tile.setFocusable(true);tile.setContentDescription(labels[i]);tile.setBackgroundResource(android.R.drawable.list_selector_background);tile.setOnClickListener(v->{if(route.equals("expense-form"))expenseRequestKey=UUID.randomUUID().toString();go(route);});
+            android.graphics.drawable.Drawable glass=androidx.core.content.ContextCompat.getDrawable(this,R.drawable.bg_glass_tile);
+            android.graphics.drawable.Drawable ripple=new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(ui.color(R.color.ap_glow_green)),glass,glass);
+            tile.setFocusable(true);tile.setContentDescription(labels[i]);tile.setBackground(ripple);tile.setOnClickListener(v->{if(route.equals("expense-form"))expenseRequestKey=UUID.randomUUID().toString();go(route);});
             actions.addView(tile);
         }
         content.addView(actions);

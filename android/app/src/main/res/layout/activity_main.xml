@@ -1,10 +1,10 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
  android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@drawable/bg_page">
- <LinearLayout android:layout_width="match_parent" android:layout_height="58dp" android:gravity="center_vertical" android:paddingHorizontal="16dp">
+ <LinearLayout android:layout_width="match_parent" android:layout_height="64dp" android:gravity="center_vertical" android:paddingHorizontal="16dp">
   <ImageButton android:id="@+id/back" android:layout_width="44dp" android:layout_height="44dp" android:src="@drawable/ic_arrow_left" android:background="?attr/selectableItemBackgroundBorderless" android:contentDescription="Back" app:tint="@color/ap_ink"/>
   <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
    <TextView android:id="@+id/subtitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ApartmentCare" android:textColor="@color/ap_muted" android:textSize="11sp"/>
-   <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Welcome" android:textColor="@color/ap_ink" android:textSize="18sp" android:textStyle="bold"/>
+   <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Welcome" android:textColor="@color/ap_ink" android:textSize="22sp" android:textStyle="bold" android:letterSpacing="-0.01" android:maxLines="1" android:ellipsize="end"/>
   </LinearLayout>
   <FrameLayout android:id="@+id/notificationsBox" android:layout_width="44dp" android:layout_height="44dp">
    <ImageButton android:id="@+id/notifications" android:layout_width="44dp" android:layout_height="44dp" android:src="@drawable/ic_bell" android:background="?attr/selectableItemBackgroundBorderless" android:contentDescription="Notifications" app:tint="@color/ap_ink"/>
@@ -26,7 +26,7 @@
    </ScrollView>
   </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
  </LinearLayout>
- <com.google.android.material.bottomnavigation.BottomNavigationView android:id="@+id/navigation" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_glass_bar" android:layout_marginHorizontal="12dp" android:layout_marginBottom="4dp" android:elevation="0dp" app:backgroundTint="@null"
+ <com.google.android.material.bottomnavigation.BottomNavigationView android:id="@+id/navigation" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_glass_bar" android:layout_marginHorizontal="18dp" android:layout_marginBottom="6dp" android:elevation="0dp" app:backgroundTint="@null"
   app:itemIconTint="@color/nav_icon_tint" app:itemIconSize="22dp" app:itemTextColor="@color/ap_ink" app:itemTextAppearanceActive="@style/ApNavLabel" app:itemTextAppearanceInactive="@style/ApNavLabel" app:itemPaddingTop="2dp" app:itemPaddingBottom="2dp" app:itemActiveIndicatorStyle="@style/ApNavIndicator" app:labelVisibilityMode="labeled" app:menu="@menu/bottom_navigation"/>
  <include layout="@layout/view_brand_footer"/>
 </LinearLayout>

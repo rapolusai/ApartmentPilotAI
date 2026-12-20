@@ -25,4 +25,13 @@
  <color name="ap_glow_lime">#26d6ed99</color>
  <color name="ap_glow_green">#33a9d69b</color>
  <color name="ap_glow_mint">#66243f30</color>
+ <color name="ap_glass_top">#2EFFFFFF</color>
+ <color name="ap_glass_bottom">#0FFFFFFF</color>
+ <color name="ap_glass_edge">#47FFFFFF</color>
+ <color name="ap_glow_blue">#40466da8</color>
+ <color name="ap_hero_glow">#38d6ed99</color>
+ <color name="ap_tile_lime">#47d6ed99</color>
+ <color name="ap_tile_amber">#40edc074</color>
+ <color name="ap_tile_blue">#40a7c2fa</color>
+ <color name="ap_tile_violet">#40c5b7f0</color>
 </resources>

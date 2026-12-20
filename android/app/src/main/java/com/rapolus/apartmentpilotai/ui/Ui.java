@@ -92,6 +92,8 @@ import java.util.*;
         if(body.getParent() instanceof MaterialCardView) {
             MaterialCardView card=(MaterialCardView)body.getParent();
             card.setCardBackgroundColor(color(background));
+            // Coloured cards stay solid; the frosted fill is only for ordinary glass cards.
+            body.setBackground(null);
             card.setStrokeColor(color(ink));
             card.setStrokeWidth(dp(2));
         }
@@ -109,7 +111,7 @@ import java.util.*;
     public LinearLayout card(LinearLayout parent) {
         MaterialCardView card=new MaterialCardView(c);
         card.setRadius(dp(24));
-        card.setCardBackgroundColor(color(R.color.ap_glass));
+        card.setCardBackgroundColor(0);
         card.setStrokeColor(color(R.color.ap_glass_stroke));
         card.setStrokeWidth(dp(1));
         card.setCardElevation(0);
@@ -117,26 +119,39 @@ import java.util.*;
         cp.bottomMargin=dp(10);
         card.setLayoutParams(cp);
         LinearLayout body=column();
+        // Frosted glass: brighter at the top with a thin light edge (bg_glass_card).
+        body.setBackgroundResource(R.drawable.bg_glass_card);
         body.setPadding(dp(16),dp(16),dp(16),dp(16));
         card.addView(body);
         parent.addView(card);
         return body;
     }
+    /** Small rounded square with a tinted glass fill behind an icon, as on the Home tiles. */
+    public ImageView badge(int icon,int fill,int ink,int sizeDp) {
+        ImageView image=new ImageView(c);
+        image.setImageResource(icon);
+        image.setImageTintList(ColorStateList.valueOf(color(ink)));
+        int pad=dp(sizeDp/4f);
+        image.setPadding(pad,pad,pad,pad);
+        android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();
+        bg.setColor(color(fill));
+        bg.setCornerRadius(dp(sizeDp*0.34f));
+        image.setBackground(bg);
+        image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return image;
+    }
     public LinearLayout hero(LinearLayout parent,String label,String amount,String detail) {
         LinearLayout box=column();
         box.setPadding(dp(22),dp(22),dp(22),dp(22));
-        box.setBackgroundResource(R.drawable.hero_background);
-        TextView a=text(label,11,false,R.color.ap_muted);
-        a.setTextColor(0xffc3d7c6);
-        box.addView(a);
+        // Glass panel with a soft lime light; the key figure is the one highlighted value (lime in dark, pine in light).
+        box.setBackgroundResource(R.drawable.bg_glass_hero);
+        box.addView(text(label,11,false,R.color.ap_muted));
         gap(box,7);
-        TextView b=text(amount,36,true,R.color.ap_ink);
-        b.setTextColor(0xfff1f8ed);
+        TextView b=text(amount,36,true,R.color.ap_pine);
+        b.setLetterSpacing(-0.02f);
         box.addView(b);
         gap(box,15);
-        TextView d=text(detail,11,false,R.color.ap_sub);
-        d.setTextColor(0xffd3e0d4);
-        box.addView(d);
+        box.addView(text(detail,11,false,R.color.ap_sub));
         // Read as "Balance, ₹12,000. detail", not three unrelated lines; the 36sp figure alone has no meaning.
         box.setContentDescription(label+", "+amount+". "+(detail==null?"":detail));
         box.setFocusable(true);
@@ -150,7 +165,7 @@ import java.util.*;
         b.setText(title);
         b.setAllCaps(false);
         b.setTextSize(sp(13));
-        b.setCornerRadius(dp(15));
+        b.setCornerRadius(dp(18));
         b.setMinHeight(dp(48));
         b.setInsetTop(0);
         b.setInsetBottom(0);

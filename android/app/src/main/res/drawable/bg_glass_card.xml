@@ -1,0 +1,6 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+ <!-- Frosted glass: brighter at the top, softer below, like light falling on glass. -->
+ <item><shape><gradient android:angle="270" android:startColor="@color/ap_glass_top" android:endColor="@color/ap_glass_bottom"/><corners android:radius="24dp"/></shape></item>
+ <!-- Thin bright edge along the top. -->
+ <item android:left="20dp" android:right="20dp" android:gravity="top" android:height="1dp"><shape><solid android:color="@color/ap_glass_edge"/></shape></item>
+</layer-list>
