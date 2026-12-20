@@ -35,6 +35,15 @@ public final class DateText {
         m.appendTail(out);
         return out.toString();
     }
+    /** "2026-12" or "2026-12-01" as "December 2026"; anything else is returned unchanged. */
+    public static String month(String value) {
+        if(value==null||value.length()<7)return value==null?"":value;
+        try {
+            return java.time.YearMonth.parse(value.substring(0,7)).format(DateTimeFormatter.ofPattern("MMMM uuuu",Locale.ENGLISH));
+        } catch(RuntimeException unparsable) {
+            return value;
+        }
+    }
     /** Calendar date in IST for an instant, or a plain YYYY-MM-DD date, e.g. "9 Oct 2026". */
     public static String day(String value) {
         if(value==null||value.isEmpty())return value==null?"":value;

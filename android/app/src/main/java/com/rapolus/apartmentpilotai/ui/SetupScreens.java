@@ -16,7 +16,7 @@ import java.util.*;
  */
 public final class SetupScreens {
     private static final int TEXT=InputType.TYPE_CLASS_TEXT,NUM=InputType.TYPE_CLASS_NUMBER,MONEY=InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL;
-    static final String PLAY_LINK="https://play.google.com/store/apps/details?id=com.rapolus.apartmentpilotai";
+    public static final String PLAY_LINK="https://play.google.com/store/apps/details?id=com.rapolus.apartmentpilotai";
     private final FeatureHost h;
     private final Ui u;
     private LinearLayout b;
@@ -873,7 +873,7 @@ public final class SetupScreens {
             b.addView(box);
             u.gap(b,12);
             String apartment=h.client().account()==null?"our apartment":h.client().account().optString("apartmentName","our apartment");
-            String message="Join "+apartment+" in ApartmentCare.\n1. Install the app: "+PLAY_LINK+"\n2. Tap Join with invite and enter code: "+code+"\n3. Choose your flat. The Admin will approve you.\nCode valid until "+inv.optString("expiresOn")+".";
+            String message="Join *"+apartment+"* in ApartmentCare.\n1. Install the app: "+PLAY_LINK+"\n2. Tap Join with invite and enter code: *"+code+"*\n3. Choose your flat. The Admin will approve you.\nCode valid until "+inv.optString("expiresOn")+".";
             primary(b,"Share with residents",()->h.activity().startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,message),"Share invite")));
             u.note(b,"Tip: share it in your apartment WhatsApp group.");
             secondary(b,"I've shared it. Continue",R.drawable.ic_check,()->complete("invite"));

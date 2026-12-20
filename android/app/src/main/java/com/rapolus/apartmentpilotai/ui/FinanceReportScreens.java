@@ -135,12 +135,12 @@ public final class FinanceReportScreens {
             String[][] keys={{"opening","Opening balance"},{"received","Approved receipts"},{"otherIncome","Other income"},{"spent","Paid expenses"},{"expenseReturns","Expense reversals"},{"refunds","Payment reversals"},{"closing","Closing balance"},{"billed","Bills issued"},{"collectedForBills","Approved for bills"},{"outstanding","Outstanding"}};
             List<List<String>> csv=new ArrayList<>();
             csv.add(Arrays.asList("Apartment","Month","Metric","Amount"));
-            StringBuilder text=new StringBuilder(apartment+" · "+h.selectedMonth()+"\n");
+            StringBuilder text=new StringBuilder("*"+apartment+"*\nMonthly summary · "+com.rapolus.apartmentpilotai.data.DateText.month(h.selectedMonth())+"\n\n");
             for(String[] key:keys)if(report.has(key[0])) {
                 csv.add(Arrays.asList(apartment,h.selectedMonth(),key[1],report.optString(key[0])));
                 text.append(key[1]).append(": ").append(Ui.money(report.opt(key[0]))).append('\n');
             }
-            text.append("Powered By @Rapolus");
+            text.append("\nPowered By @Rapolus");
             u.button(b,"Export CSV",R.drawable.ic_report,false,()->h.exportCsv("Monthly summary · "+h.selectedMonth(),csv));
             u.button(b,"Save / share PDF",R.drawable.ic_receipt,false,()->h.exportReport(monthlyReport(apartment,report,keys)));
             u.button(b,"Share summary",R.drawable.ic_copy,false,()->{

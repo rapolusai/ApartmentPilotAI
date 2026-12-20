@@ -21,4 +21,11 @@ public class DateTextTest {
         assertEquals("",DateText.day(""));
         assertEquals("soon",DateText.day("soon"));
     }
+    @Test public void monthIsWrittenInFull() {
+        assertEquals("December 2026",DateText.month("2026-12"));
+        assertEquals("December 2026",DateText.month("2026-12-01"));
+        assertEquals("",DateText.month(null));
+        assertEquals("Dec",DateText.month("Dec"));
+        assertEquals("not a month",DateText.month("not a month"));
+    }
 }

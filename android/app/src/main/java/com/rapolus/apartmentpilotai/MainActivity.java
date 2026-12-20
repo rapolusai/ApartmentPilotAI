@@ -1851,7 +1851,8 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
             getLayoutInflater().inflate(R.layout.view_brand_footer,c,true);
             ui.button(content,"Share PDF",R.drawable.ic_receipt,true,()->exportReport(receiptReport(p)));
             ui.button(content,"Share text",R.drawable.ic_receipt,false,()-> {
-                String text=p.optString("apartmentName")+(p.optBoolean("reversed")?"\nREVERSED ":"\nPAID ")+Ui.money(p.opt("amount"))+"\nFlat "+p.optString("flatLabel")+"\nMonth "+p.optString("billingMonth")+"\nReceipt "+p.optString("receiptNumber")+"\nPowered By @Rapolus";
+                // *text* is bold in WhatsApp; other apps show the asterisks as plain text.
+                String text="*"+p.optString("apartmentName")+"*"+(p.optBoolean("reversed")?"\nREVERSED ":"\nPAID ")+"*"+Ui.money(p.opt("amount"))+"*"+"\nFlat: "+p.optString("flatLabel")+"\nMonth: "+com.rapolus.apartmentpilotai.data.DateText.month(p.optString("billingMonth"))+"\nPaid on: "+com.rapolus.apartmentpilotai.data.DateText.day(p.optString("paidOn"))+"\nReceipt: "+p.optString("receiptNumber")+"\n\nPowered By @Rapolus";
                 startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text),"Share receipt"));
             }
             );
@@ -2126,7 +2127,7 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
                     ((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Apartment invite",code));
                     ui.message("Invite copied",false);
                 });
-                Button share=ui.button(actions,"Share",R.drawable.ic_users,true,()->startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,"Join "+api.account().optString("apartmentName")+" in ApartmentCare. Invite: "+code+". Valid until "+day+". Flat access needs Admin approval."),"Share invite")));
+                Button share=ui.button(actions,"Share",R.drawable.ic_users,true,()->startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,"Join *"+api.account().optString("apartmentName")+"* in ApartmentCare.\n1. Install the app: "+com.rapolus.apartmentpilotai.ui.SetupScreens.PLAY_LINK+"\n2. Tap Join with invite and enter code: *"+code+"*\n3. Choose your flat. The Admin will approve you.\nCode valid until "+day+"."),"Share invite")));
                 copy.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
                 LinearLayout.LayoutParams shareParams=new LinearLayout.LayoutParams(0,-2,1);
                 shareParams.setMarginStart(ui.dp(8));
