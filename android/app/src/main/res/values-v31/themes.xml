@@ -1,0 +1,17 @@
+<resources>
+ <!-- Android 12+: same pop-up style as values/themes.xml, plus a real blur of the screen behind it (glass phase 2).
+      Devices without cross-window blur simply show the dim. Keep the items in step with values/themes.xml. -->
+ <style name="ThemeOverlay.Ap.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+  <item name="colorSurface">@color/ap_surface</item>
+  <item name="colorSurfaceContainerHigh">@color/ap_surface</item>
+  <item name="android:backgroundDimAmount">0.5</item>
+  <item name="android:windowBlurBehindEnabled">true</item>
+  <item name="android:windowBlurBehindRadius">28dp</item>
+  <item name="shapeAppearanceOverlay">@style/Ap.Dialog.Shape</item>
+  <item name="materialAlertDialogTitleTextStyle">@style/Ap.Dialog.Title</item>
+  <item name="materialAlertDialogBodyTextStyle">@style/Ap.Dialog.Body</item>
+  <item name="buttonBarPositiveButtonStyle">@style/Ap.Dialog.Positive</item>
+  <item name="buttonBarNegativeButtonStyle">@style/Ap.Dialog.Negative</item>
+  <item name="buttonBarNeutralButtonStyle">@style/Ap.Dialog.Negative</item>
+ </style>
+</resources>

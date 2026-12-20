@@ -1071,10 +1071,13 @@ import java.util.*;
                 });
                 button.setSingleLine(true);
                 button.setTextSize(14);
-                button.setMinHeight(u.dp(50));
-                button.setPadding(u.dp(4),0,u.dp(4),0);
+                // Shrink the label to fit instead of cutting it ("Followin…", "Resolvec…").
+                button.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+                button.setMinHeight(u.dp(44));
+                button.setCornerRadius(u.dp(22));
+                button.setPadding(u.dp(2),0,u.dp(2),0);
                 LinearLayout.LayoutParams params=(LinearLayout.LayoutParams)button.getLayoutParams();
-                params.width=0;params.weight=1;params.setMarginEnd(u.dp(8));button.setLayoutParams(params);
+                params.width=0;params.weight=1;params.setMarginEnd(u.dp(6));button.setLayoutParams(params);
                 buttons.add(button);
             }
             buttons.get(0).setBackgroundTintList(android.content.res.ColorStateList.valueOf(u.color(R.color.ap_pine)));
