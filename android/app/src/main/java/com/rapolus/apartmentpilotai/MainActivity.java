@@ -1133,6 +1133,11 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
                 savePageDraft("registration-flat",json("flatLabel",label));render();
             });
             choice.setContentDescription("Choose flat "+label);
+            // Keep "A-101" on one line: icon above the number would crowd it, so drop the icon padding and shrink to fit.
+            choice.setIconPadding(ui.dp(4));
+            choice.setPadding(ui.dp(6),0,ui.dp(6),0);
+            choice.setMaxLines(1);
+            choice.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);
             LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,ui.dp(64),1f);
             params.setMargins(ui.dp(3),ui.dp(3),ui.dp(3),ui.dp(3));
             holder.removeView(choice);
@@ -1920,8 +1925,9 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
                 }
                 renderExpenseRows(expenses, list, search.getText().toString(), selected[0]);
             });
-            filter.setSingleLine(true);
+            filter.setMaxLines(1);
             filter.setTextSize(14);
+            filter.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);
             filter.setPadding(ui.dp(4),0,ui.dp(4),0);
             LinearLayout.LayoutParams params=(LinearLayout.LayoutParams)filter.getLayoutParams();
             params.width=0;params.weight=1;params.setMarginEnd(ui.dp(6));filter.setLayoutParams(params);

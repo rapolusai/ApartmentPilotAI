@@ -526,6 +526,7 @@ import java.util.*;
             box.setTextColor(ui.color(R.color.ap_ink));
             box.setMinHeight(ui.dp(50));
             box.setContentDescription(label);
+            box.setDropDownBackgroundResource(R.drawable.bg_glass_menu);
             box.setAdapter(new ArrayAdapter<String>(ui.c,android.R.layout.simple_list_item_1,labels) {
                 // Always list every option, whatever is currently selected.
                 @Override public Filter getFilter() {

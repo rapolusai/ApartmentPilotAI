@@ -572,7 +572,7 @@ import java.util.*;
             String[] blocks=names.toArray(new String[0]);
             Spinner filter=new Spinner(h.activity());
             ArrayAdapter<String> adapter=new ArrayAdapter<>(h.activity(),android.R.layout.simple_spinner_item,blocks);adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-            filter.setAdapter(adapter);filter.setContentDescription("Filter by block");filter.setMinimumHeight(u.dp(48));b.addView(filter);
+            filter.setAdapter(adapter);filter.setPopupBackgroundResource(R.drawable.bg_glass_menu);filter.setContentDescription("Filter by block");filter.setMinimumHeight(u.dp(48));b.addView(filter);
             int selected=Arrays.asList(blocks).indexOf(draft.optString("block","All"));filter.setSelection(Math.max(selected,0));
             LinearLayout list=u.column();b.addView(list);
             Runnable display=()-> {
@@ -797,8 +797,9 @@ import java.util.*;
                 h.savePageDraft("joinRequests",obj("status",option));
                 h.refreshPage();
             });
-            button.setSingleLine(true);
+            button.setMaxLines(1);
             button.setTextSize(14);
+            button.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);
             button.setMinWidth(0);
             button.setMinimumWidth(0);
             button.setPadding(u.dp(4),0,u.dp(4),0);
@@ -848,8 +849,9 @@ import java.util.*;
                 Button reject=u.button(actions,"Reject",R.drawable.ic_error,false,()->go("join-reject",id));
                 Button approve=u.button(actions,"Approve resident",R.drawable.ic_check,true,()->approveResident(member));
                 for(Button button:new Button[] {reject,approve}) {
-                    button.setSingleLine(true);
+                    button.setMaxLines(1);
                     button.setTextSize(14);
+                    button.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);
                     button.setMinWidth(0);
                     button.setMinimumWidth(0);
                     button.setPadding(u.dp(4),0,u.dp(4),0);
@@ -1069,7 +1071,7 @@ import java.util.*;
                     }
                     renderTicketRows(arr,list,search.getText().toString(),selected[0],kind);
                 });
-                button.setSingleLine(true);
+                button.setMaxLines(1);
                 button.setTextSize(14);
                 // Shrink the label to fit instead of cutting it ("Followin…", "Resolvec…").
                 button.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);
@@ -1353,8 +1355,9 @@ import java.util.*;
                     }
                     render.run();
                 });
-                button.setSingleLine(true);
+                button.setMaxLines(1);
                 button.setTextSize(14);
+                button.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);
                 button.setPadding(u.dp(2),0,u.dp(2),0);
                 LinearLayout.LayoutParams params=(LinearLayout.LayoutParams)button.getLayoutParams();
                 params.width=0;params.weight=1;params.setMarginEnd(u.dp(4));button.setLayoutParams(params);
@@ -1665,8 +1668,9 @@ import java.util.*;
                     }
                     renderNoticeRows(rows,list,search.getText().toString(),selected[0]);
                 });
-                button.setSingleLine(true);
+                button.setMaxLines(1);
                 button.setTextSize(14);
+                button.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);
                 button.setPadding(u.dp(4),0,u.dp(4),0);
                 LinearLayout.LayoutParams params=(LinearLayout.LayoutParams)button.getLayoutParams();
                 params.width=0;params.weight=1;params.setMarginEnd(u.dp(6));button.setLayoutParams(params);
@@ -1853,8 +1857,9 @@ import java.util.*;
                     }
                     renderDocumentRows(a,list,search.getText().toString(),selected[0]);
                 });
-                button.setSingleLine(true);
+                button.setMaxLines(1);
                 button.setTextSize(14);
+                button.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);
                 LinearLayout.LayoutParams params=(LinearLayout.LayoutParams)button.getLayoutParams();
                 params.width=0;params.weight=1;params.setMarginEnd(u.dp(6));button.setLayoutParams(params);
                 buttons.add(button);
