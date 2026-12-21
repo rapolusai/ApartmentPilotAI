@@ -4,8 +4,10 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class TextScaleTest {
-    @Test public void phonesKeepReferenceSizes() {
-        assertEquals(11f,TextScale.size(11,411),0f);
+    @Test public void phonesGetOneStepLargerBodyText() {
+        assertEquals(12f,TextScale.size(11,411),0f);
+        assertEquals(15f,TextScale.size(14,411),0f);
+        assertEquals(19f,TextScale.size(18,411),0f);
         assertEquals(36f,TextScale.size(36,599),0f);
     }
     @Test public void tabletsGetLargerSmallText() {

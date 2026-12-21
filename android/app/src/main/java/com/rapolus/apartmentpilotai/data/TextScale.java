@@ -1,15 +1,16 @@
 package com.rapolus.apartmentpilotai.data;
 
 /**
- * Text sizes follow the reference on phones. On tablets (600dp and wider) small text is a step larger
- * so it reads comfortably at arm's length; large display text is left as designed.
+ * Text sizes are one step larger than the reference on phones so body and detail text read
+ * comfortably. On tablets (600dp and wider) small text is a further step larger for arm's length.
+ * Large display text (above 18sp) is left as designed.
  */
 public final class TextScale {
     private TextScale() {}
     public static float size(float sp,int screenWidthDp) {
-        if(!TabletPolicy.split(screenWidthDp))return sp;
+        if(sp>18)return sp;
+        if(!TabletPolicy.split(screenWidthDp))return sp+1;
         if(sp<=13)return sp+2;
-        if(sp<=18)return sp+1;
-        return sp;
+        return sp+1;
     }
 }
