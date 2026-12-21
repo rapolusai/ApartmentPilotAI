@@ -444,7 +444,7 @@ import java.util.*;
         row(c,"Committee","Apartment team",R.drawable.ic_shield,"committee");
         row(c,"Notices","Updates & acknowledgements",R.drawable.ic_notice,"notices");
         row(c,"Events & parking","Requests & reservations",R.drawable.ic_calendar,"events");
-        row(c,"Contacts","Important numbers",R.drawable.ic_user,"contacts");
+        row(c,"Contacts","Important numbers",R.drawable.ic_book,"contacts");
         row(c,"Vendors","Service providers",R.drawable.ic_tools,"vendors");
         row(c,"Documents","Shared apartment files",R.drawable.ic_copy,"documents");
         row(c,"Polls","One vote per flat",R.drawable.ic_check,"polls");
@@ -460,8 +460,8 @@ import java.util.*;
         if(h.isStaff()) {
             row(c,"Approvals","Tasks needing review",R.drawable.ic_check,"tasks");
             row(c,"Financial controls","Account, reminders & rules",R.drawable.ic_settings,"settings");
-            row(c,"Automation","Scheduled tasks",R.drawable.ic_clock,"automation");
-            row(c,"Activity","Audit trail",R.drawable.ic_clock,"audit");
+            row(c,"Automation","Scheduled tasks",R.drawable.ic_gears,"automation");
+            row(c,"Activity","Audit trail",R.drawable.ic_history,"audit");
         }
         if(h.isAdmin())row(c,"Subscription & billing","Plan & first-month referrals",R.drawable.ic_wallet,"subscription");
         row(c,"Help","Contacts & privacy",R.drawable.ic_tools,"help");
@@ -474,9 +474,9 @@ import java.util.*;
         LinearLayout c=card();
         row(c,"Maintenance","Monthly bills",R.drawable.ic_receipt,"dues");
         row(c,"Payments","Verify declarations",R.drawable.ic_check,"approvals");
-        row(c,"Expenses","Paid & draft entries",R.drawable.ic_expense,"expenses");
-        row(c,"Recurring expenses","Automatic drafts",R.drawable.ic_clock,"recurring");
-        row(c,"One-time contributions","Repairs & collections",R.drawable.ic_plus,"contributions");
+        row(c,"Expenses","Paid & draft entries",R.drawable.ic_wallet_minus,"expenses");
+        row(c,"Recurring expenses","Automatic drafts",R.drawable.ic_repeat,"recurring");
+        row(c,"One-time contributions","Repairs & collections",R.drawable.ic_coin_hand,"contributions");
         row(c,"Opening dues","Previous flat balances",R.drawable.ic_wallet,"opening-dues");
         row(c,"Other income","Non-maintenance receipts",R.drawable.ic_plus,"income");
         row(c,"Cashbook","Cash movement",R.drawable.ic_report,"cashbook");
@@ -1027,7 +1027,8 @@ import java.util.*;
     }
     private int categoryIcon(String category) {
         return switch(category) {
-            case "Water","Plumbing"->R.drawable.ic_water;
+            case "Water"->R.drawable.ic_water;
+            case "Plumbing","Civil / leaks"->R.drawable.ic_pipe;
             case "Lift"->R.drawable.ic_lift;
             case "Parking"->R.drawable.ic_car;
             case "Power","Generator"->R.drawable.ic_power;
@@ -1042,8 +1043,8 @@ import java.util.*;
         if(kind.equals("ISSUE")) {
             LinearLayout c=card();
             u.gap(b,12);
-            u.prominentIconRow(c,"My requests","Private flat issues",R.drawable.ic_user,()->go("complaints"));
-            u.prominentIconRow(c,"Scheduled services","Preventive maintenance",R.drawable.ic_clock,()->go("services"));
+            u.prominentIconRow(c,"My requests","Private flat issues",R.drawable.ic_home,()->go("complaints"));
+            u.prominentIconRow(c,"Scheduled services","Preventive maintenance",R.drawable.ic_calendar_tool,()->go("services"));
             u.prominentIconRow(c,"Contacts","Emergency and service contacts",R.drawable.ic_phone,()->go("contacts"));
         }
         Ui.Fields searchFields=h.newFields();
@@ -2465,7 +2466,7 @@ import java.util.*;
         LinearLayout c=card();
         row(c,"Maintenance","Rates & billing day",R.drawable.ic_receipt,"billing-settings");
         row(c,"Reminders","Schedule and quiet hours",R.drawable.ic_bell,"notification-settings");
-        row(c,"Recurring expenses","Automatic drafts",R.drawable.ic_clock,"recurring");
+        row(c,"Recurring expenses","Automatic drafts",R.drawable.ic_repeat,"recurring");
         row(c,"Service schedules","Preventive maintenance",R.drawable.ic_tools,"services");
         u.button(b,"Run due tasks now",R.drawable.ic_clock,true,()->u.confirm("Run scheduled tasks?","Due tasks are evaluated for today's date. Existing bills and jobs are not duplicated.","Run tasks",()->h.requestApi("POST","/ops/automation/run",obj(),r-> {
             JSONObject x=(JSONObject)r;

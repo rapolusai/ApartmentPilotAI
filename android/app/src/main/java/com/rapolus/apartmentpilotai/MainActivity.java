@@ -368,6 +368,7 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
         refresher.setEnabled(api.signedIn()&&!isFormPage(page)&&!page.equals("setup"));
         nav.setVisibility(api.signedIn()&&!page.equals("subscription-required")&&!page.equals("setup")?View.VISIBLE:View.GONE);
         nav.getMenu().findItem(R.id.nav_money).setTitle(staff()?R.string.money:R.string.dues);
+        com.rapolus.apartmentpilotai.ui.Ui.section(api.signedIn()?NavigationPolicy.group(page,id).name():"");
         if(api.signedIn()) {
             NavigationPolicy.Group group=NavigationPolicy.group(page,id);
             int tab=group==NavigationPolicy.Group.HOME?R.id.nav_home:group==NavigationPolicy.Group.MONEY?R.id.nav_money:group==NavigationPolicy.Group.ISSUES?R.id.nav_issues:group==NavigationPolicy.Group.COMMUNITY?R.id.nav_community:R.id.nav_more;
@@ -1449,7 +1450,7 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
         ui.iconRow(c,"Monthly dues","Bills and outstanding",R.drawable.ic_receipt,()->go("dues"));
         ui.iconRow(c,"Payments","Verify resident declarations",R.drawable.ic_check,()->go("approvals"));
         ui.iconRow(c,"Expenses","Apartment spending",R.drawable.ic_expense,()->go("expenses"));
-        ui.iconRow(c,"Recurring expenses","Prepare expense drafts by schedule",R.drawable.ic_clock,()->go("recurring"));
+        ui.iconRow(c,"Recurring expenses","Prepare expense drafts by schedule",R.drawable.ic_repeat,()->go("recurring"));
         ui.iconRow(c,"Reports","Monthly money in and out",R.drawable.ic_report,()->go("reports"));
         ui.iconRow(c,"Maintenance amount","Future bills only",R.drawable.ic_settings,()->go("billing-settings"));
     }
@@ -1827,8 +1828,9 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
         header("Payment");
         request("GET","/payments/"+id,null,r-> {
             JSONObject p=(JSONObject)r;
+            // The amount hero and the details sit side by side as two cards, not one inside the other.
+            ui.hero(content,p.optBoolean("reversed")?"Reversed":pretty(p.optString("status")),Ui.money(p.opt("amount")),p.optString("flatLabel"));
             LinearLayout c=ui.card(content);
-            ui.hero(c,p.optBoolean("reversed")?"Reversed":pretty(p.optString("status")),Ui.money(p.opt("amount")),p.optString("flatLabel"));
             ui.button(content,"Payment proof",R.drawable.ic_copy,false,()->go("proof",id));
             if(staff()&&"APPROVED".equals(p.optString("status"))&&!p.optBoolean("reversed"))ui.button(content,"Record reversal",R.drawable.ic_error,false,()->go("payment-reverse",id));
             ui.kv(c,"Paid using",pretty(p.optString("mode")));
@@ -1858,7 +1860,14 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
             ui.kv(c,"Mode",pretty(p.optString("mode")));
             ui.kv(c,"Paid on",com.rapolus.apartmentpilotai.data.DateText.day(p.optString("paidOn")));
             ui.kv(c,"Approved by",p.optString("approvedBy"));
-            ui.note(c,p.optString("receiptNumber"));
+            // The receipt number stays on one line, shrinking a little if the screen is narrow.
+            TextView receiptNo=ui.text(p.optString("receiptNumber"),12,false,R.color.ap_sub);
+            receiptNo.setMaxLines(1);
+            receiptNo.setAutoSizeTextTypeUniformWithConfiguration(8,(int)ui.sp(12),1,android.util.TypedValue.COMPLEX_UNIT_SP);
+            receiptNo.setTypeface(android.graphics.Typeface.MONOSPACE);
+            receiptNo.setLayoutParams(new LinearLayout.LayoutParams(-1,ui.dp(22)));
+            ui.gap(c,8);
+            c.addView(receiptNo);
             getLayoutInflater().inflate(R.layout.view_brand_footer,c,true);
             ui.button(content,"Share PDF",R.drawable.ic_receipt,true,()->exportReport(receiptReport(p)));
             ui.button(content,"Share text",R.drawable.ic_receipt,false,()-> {
@@ -1943,7 +1952,7 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
             request("GET","/reports/monthly?month="+month,null,report->total.setText(Ui.money(((JSONObject)report).opt("spent"))));
         }
         );
-        if(staff())ui.button(content,"Recurring expenses",R.drawable.ic_clock,false,()->go("recurring"));
+        if(staff())ui.button(content,"Recurring expenses",R.drawable.ic_repeat,false,()->go("recurring"));
     }
     private JSONArray expenses=new JSONArray();
     private void renderExpenseRows(JSONArray rows,LinearLayout list,String query,String filter) {

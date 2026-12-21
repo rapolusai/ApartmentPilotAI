@@ -189,6 +189,23 @@ class PlayBillingIntegrationTest {
         assertEquals(402,call("GET","/notices",null,admin.token()).status());
     }
 
+    @Test void autoRenewingPurchaseGetsOneHourForTheRenewalNotice() throws Exception {
+        Admin admin=register(8);
+        lapse(admin.tenant());
+        String token=purchase(admin.tenant(),"SUBSCRIPTION_STATE_ACTIVE","flats-10",Instant.now().plus(Duration.ofDays(30)),false,null);
+        assertEquals(200,notify(SECRET,token).status());
+        // The period ended 10 minutes ago and Play's renewal notice has not arrived yet: still open.
+        db.update("update ap_play_purchase set expiry_at=now()-interval '10 minutes' where tenant_id=?",admin.tenant());
+        assertEquals(200,call("GET","/notices",null,admin.token()).status());
+        assertEquals("ACTIVE",call("GET","/ops/subscription/play",null,admin.token()).body().get("status").asText());
+        // More than an hour late: locked.
+        db.update("update ap_play_purchase set expiry_at=now()-interval '61 minutes' where tenant_id=?",admin.tenant());
+        assertEquals(402,call("GET","/notices",null,admin.token()).status());
+        // Auto-renew turned off (CANCELED): no grace, access ends at expiry.
+        db.update("update ap_play_purchase set expiry_at=now()-interval '10 minutes',state='SUBSCRIPTION_STATE_CANCELED' where tenant_id=?",admin.tenant());
+        assertEquals(402,call("GET","/notices",null,admin.token()).status());
+    }
+
     @Test void upgradeReplacesTheOldPurchase() throws Exception {
         Admin admin=register(8);
         lapse(admin.tenant());

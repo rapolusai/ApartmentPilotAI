@@ -76,7 +76,7 @@ import org.springframework.stereotype.Service;
         out.put("accountId",accountId(a.tenantId()));
         out.put("status",access.state());
         out.put("trialEndsAt",access.trialEndsAt());
-        var current=db.find("select token_hash,buyer_user_id,buyer_name,state,auto_renewing,expiry_at,base_plan_id from ap_play_purchase where tenant_id=? and replaced_by is null and state in ('SUBSCRIPTION_STATE_ACTIVE','SUBSCRIPTION_STATE_IN_GRACE_PERIOD','SUBSCRIPTION_STATE_CANCELED','SUBSCRIPTION_STATE_ON_HOLD','SUBSCRIPTION_STATE_PAUSED') and (expiry_at is null or expiry_at>now()) order by expiry_at desc nulls last limit 1",a.tenantId());
+        var current=db.find("select token_hash,buyer_user_id,buyer_name,state,auto_renewing,expiry_at,base_plan_id from ap_play_purchase where tenant_id=? and replaced_by is null and state in ('SUBSCRIPTION_STATE_ACTIVE','SUBSCRIPTION_STATE_IN_GRACE_PERIOD','SUBSCRIPTION_STATE_CANCELED','SUBSCRIPTION_STATE_ON_HOLD','SUBSCRIPTION_STATE_PAUSED') and (expiry_at is null or expiry_at>now() or auto_renewing and state<>'SUBSCRIPTION_STATE_CANCELED' and expiry_at>now()-interval '1 hour') order by expiry_at desc nulls last limit 1",a.tenantId());
         boolean covering=current.isPresent()&&COVERING.contains(current.get().get("state"));
         out.put("canSubscribe",!covering);
         if(current.isPresent()) {

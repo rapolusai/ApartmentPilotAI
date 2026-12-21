@@ -108,6 +108,16 @@ import java.util.*;
             else if(v instanceof ViewGroup)tint((ViewGroup)v,ink);
         }
     }
+    /** Icon tile colours for the current section: Money green, Issues amber, Community blue, More violet. */
+    public static int tileBg=R.color.ap_tile_lime,tileFg=R.color.ap_pine;
+    public static void section(String group) {
+        switch(group==null?"":group) {
+            case "ISSUES"->{tileBg=R.color.ap_tile_amber;tileFg=R.color.ap_amber;}
+            case "COMMUNITY"->{tileBg=R.color.ap_tile_blue;tileFg=R.color.ap_blue;}
+            case "MORE"->{tileBg=R.color.ap_tile_violet;tileFg=R.color.ap_violet;}
+            default->{tileBg=R.color.ap_tile_lime;tileFg=R.color.ap_pine;}
+        }
+    }
     public LinearLayout card(LinearLayout parent) {
         MaterialCardView card=new MaterialCardView(c);
         card.setRadius(dp(24));
@@ -209,7 +219,7 @@ import java.util.*;
         r.setPadding(dp(8),dp(9),dp(8),dp(9));
         // Glass phase 2: the icon sits on a soft tinted tile, like the Home shortcuts.
         int tile=iconSize+14;
-        ImageView image=badge(icon,R.color.ap_tile_lime,R.color.ap_pine,tile);
+        ImageView image=badge(icon,tileBg,tileFg,tile);
         r.addView(image,new LinearLayout.LayoutParams(dp(tile),dp(tile)));
         LinearLayout texts=column();
         LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,-2,1);
@@ -237,7 +247,7 @@ import java.util.*;
             case WAITING: foreground=R.color.ap_amber; background=R.color.ap_ambg; break;
             case REVIEW: foreground=R.color.ap_blue; background=R.color.ap_bluebg; break;
             case UPCOMING: foreground=R.color.ap_violet; background=R.color.ap_vbg; break;
-            case DONE: foreground=R.color.ap_green; background=R.color.ap_mint; break;
+            case DONE: foreground=R.color.ap_green; background=R.color.ap_done_bg; break;
             case PROBLEM: foreground=R.color.ap_red; background=R.color.ap_redbg; break;
             default: foreground=R.color.ap_muted; background=R.color.ap_soft;
         }
@@ -302,7 +312,7 @@ import java.util.*;
     public void empty(LinearLayout l,int icon,String title,String detail) {
         LinearLayout b=card(l);
         b.setGravity(Gravity.CENTER);
-        ImageView i=badge(icon,R.color.ap_tile_lime,R.color.ap_pine,60);
+        ImageView i=badge(icon,tileBg,tileFg,60);
         b.addView(i,new LinearLayout.LayoutParams(dp(60),dp(60)));
         gap(b,8);
         TextView h=text(title,16,true,R.color.ap_ink);

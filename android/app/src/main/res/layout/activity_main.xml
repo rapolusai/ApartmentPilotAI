@@ -21,7 +21,7 @@
   </ScrollView>
   <!-- Pull down to reload the current page (disabled on forms). -->
   <androidx.swiperefreshlayout.widget.SwipeRefreshLayout android:id="@+id/refresh" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="62">
-   <ScrollView android:id="@+id/scroll" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:clipToPadding="false">
+   <ScrollView android:id="@+id/scroll" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:clipToPadding="false" android:requiresFadingEdge="vertical" android:fadingEdgeLength="28dp">
     <LinearLayout android:id="@+id/content" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingHorizontal="20dp" android:paddingTop="8dp" android:paddingBottom="24dp"/>
    </ScrollView>
   </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
