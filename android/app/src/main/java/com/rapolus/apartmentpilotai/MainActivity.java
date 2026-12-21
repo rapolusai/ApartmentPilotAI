@@ -1209,6 +1209,14 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
         final int version=generation;
         api.call("GET","/setup",null,(result,error)-> {
             if(isFinishing()||isDestroyed()||version!=generation||!page.equals("home"))return;
+            // The server ended this sign-in (expired, signed out elsewhere or account removed): ask to sign in again.
+            if(!api.signedIn()) {
+                history.clear();
+                page="session-expired";
+                id="";
+                render();
+                return;
+            }
             if(error==null&&result instanceof JSONObject) {
                 JSONObject state=(JSONObject)result;
                 if(!state.optBoolean("requiredComplete",true)) {
