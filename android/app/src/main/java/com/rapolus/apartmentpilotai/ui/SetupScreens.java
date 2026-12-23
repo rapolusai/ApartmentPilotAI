@@ -461,7 +461,8 @@ public final class SetupScreens {
             TextView go=u.text(action+" ›",13,true,R.color.ap_pine);
             go.setMinHeight(u.dp(44));
             go.setGravity(Gravity.CENTER_VERTICAL);
-            row.addView(go);
+            // Ui.text() is full width; here it must wrap, or the title column gets no width.
+            row.addView(go,new LinearLayout.LayoutParams(-2,-2));
             row.setContentDescription(title+", "+value+". "+action);
             row.setOnClickListener(v-> {
                 JSONObject d=h.pageDraft("setup-money");
@@ -843,8 +844,19 @@ public final class SetupScreens {
         u.gap(c,10);
         LinearLayout same=u.column(),bySize=u.column();
         Ui.Fields f=new Ui.Fields(u,same);
-        f.field("amount","Amount per flat (₹)","",MONEY);
+        // Kept while the Admin opens a row below (payment, late fee, starting money) and comes back.
+        JSONObject kept=h.pageDraft("setup-amount");
+        EditText amountBox=f.field("amount","Amount per flat (₹)",kept.optString("amount"),MONEY);
         f.limit("amount",9);
+        amountBox.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s,int a,int n,int c) {
+            }
+            @Override public void onTextChanged(CharSequence s,int a,int n,int c) {
+            }
+            @Override public void afterTextChanged(android.text.Editable s) {
+                keepAmount("amount",s.toString());
+            }
+        });
         Runnable[] redraw=new Runnable[1];
         String[] mode=chips(c,"Do all flats pay the same?",new String[] {
             "Yes, same for all","No, it depends on size"
@@ -862,21 +874,27 @@ public final class SetupScreens {
         };
         redraw[0].run();
         {
+            String[][] dueRef=new String[1][];
+            String keptDue=kept.optString("due");
             String[] due=chips(c,"Pay by which day of the month?",new String[] {
                 "5th","10th","15th","20th"
             }
             ,new String[] {
                 "5","10","15","20"
             }
-            ,"10",null);
+            ,java.util.Arrays.asList("5","10","15","20").contains(keptDue)?keptDue:"10",()->keepAmount("due",dueRef[0][0]));
+            dueRef[0]=due;
             YearMonth now=YearMonth.now(ZoneId.of("Asia/Kolkata"));
+            String[][] monthRef=new String[1][];
+            String keptMonth=kept.optString("month");
             String[] month=chips(c,"Start from",new String[] {
                 "This month","Next month"
             }
             ,new String[] {
                 now.toString(),now.plusMonths(1).toString()
             }
-            ,now.toString(),null);
+            ,now.plusMonths(1).toString().equals(keptMonth)?keptMonth:now.toString(),()->keepAmount("month",monthRef[0][0]));
+            monthRef[0]=month;
             if(moneyRows!=null)moneyRows.run();
             u.note(b,"Bills already sent are never changed later. You can change single flats any time in Money → Flat-specific rates.");
             primary(b,moneyRows!=null?"Finish setup":"Save & continue",()-> {
@@ -884,6 +902,7 @@ public final class SetupScreens {
                     java.math.BigDecimal amount=money(f.get("amount"));
                     post("/billing/rules",obj("amount",amount,"effective",month[0],"billingDay",1,"dueDay",Integer.parseInt(due[0])),x-> {
                         h.savePageDraft("setup-maintenance",new JSONObject());
+                        h.savePageDraft("setup-amount",new JSONObject());
                         maintenanceDone();
                     });
                     return;
@@ -905,6 +924,14 @@ public final class SetupScreens {
             });
         }
     }
+    private void keepAmount(String key,String value) {
+        JSONObject d=h.pageDraft("setup-amount");
+        try {
+            d.put(key,value);
+        } catch(JSONException ignored) {
+        }
+        h.savePageDraft("setup-amount",d);
+    }
     /** On the Admin's money screen the amount finishes all money steps; on its own it finishes just this one. */
     private void maintenanceDone() {
         if(moneyRows!=null)finishMoney();
@@ -924,6 +951,7 @@ public final class SetupScreens {
     private void saveSizeRates(List<JSONObject> flats,int[] sizeOf,java.math.BigDecimal[] perSize,String[] names,List<Integer> special,int next,String month,String batch) {
         if(next>=special.size()) {
             h.savePageDraft("setup-maintenance",new JSONObject());
+            h.savePageDraft("setup-amount",new JSONObject());
             maintenanceDone();
             return;
         }
