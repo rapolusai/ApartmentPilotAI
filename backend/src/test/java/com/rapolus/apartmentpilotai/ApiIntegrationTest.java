@@ -75,6 +75,40 @@ class ApiIntegrationTest {
         assertEquals(200,login.status());
         return login.body().get("token").asText();
     }
+    /** The shorter Admin setup, exactly as the app drives it: sign-up without a flat count, then two screens and the invite. */
+    @Test void shortAdminSetupFromSignUpToInvite() throws Exception {
+        var reg=call("POST","/auth/register",Map.of("name","Synthetic Admin","mobile",mobile(),"pin","482915","apartmentName","IT "+key().substring(0,8),"city","Test","address","Road 1","pinCode","500001"),null);
+        assertEquals(200,reg.status(),reg.body().toString());
+        String token=reg.body().get("token").asText();
+        UUID tenant=UUID.fromString(reg.body().get("account").get("tenantId").asText());
+        assertEquals(0,db.count("select count(*) from ap_flat where tenant_id=?",tenant));
+        var state=call("GET","/setup",null,token).body();
+        assertEquals("blocks",state.get("current").asText(),"apartment details come from sign-up");
+        // Screen 1: blocks and flats.
+        for(String b:List.of("A","B"))assertEquals(200,call("POST","/ops/blocks",Map.of("name",b,"requestKey",key()),token).status());
+        List<Map<String,Object>> flats=new ArrayList<>();
+        for(String b:List.of("A","B"))for(int f=1; f<=2; f++)for(int n=1; n<=2; n++)flats.add(Map.of("label",b+"-"+(f*100+n),"block",b,"floor",f,"occupied",true,"removed",false));
+        var bulk=call("POST","/ops/flats/bulk",Map.of("flats",flats,"requestKey",key()),token);
+        assertEquals(200,bulk.status(),bulk.body().toString());
+        for(String k:List.of("blocks","flats"))assertEquals(200,call("POST","/setup/steps/"+k+"/complete",Map.of(),token).status(),k);
+        // Screen 2: amount; starting money defaults to Rs 0; old dues noted for later.
+        var rule=call("POST","/billing/rules",Map.of("amount",2500,"effective",java.time.YearMonth.now().toString(),"billingDay",1,"dueDay",10),token);
+        assertEquals(200,rule.status(),rule.body().toString());
+        assertEquals(200,call("POST","/ops/opening",Map.of("date",java.time.YearMonth.now().atDay(1).toString(),"amount",0),token).status());
+        assertEquals(200,call("POST","/setup/later/old_dues",Map.of(),token).status());
+        for(String k:List.of("payment","maintenance","late_fee","opening_balance","old_dues")) {
+            var done=call("POST","/setup/steps/"+k+"/complete",Map.of(),token);
+            assertEquals(200,done.status(),k+" "+done.body());
+        }
+        assertEquals("invite",call("GET","/setup",null,token).body().get("current").asText());
+        // You're ready: invite code, then Home.
+        assertEquals(200,call("POST","/invites",Map.of("requestKey",key()),token).status());
+        var end=call("POST","/setup/steps/invite/complete",Map.of(),token).body();
+        assertTrue(end.get("requiredComplete").asBoolean());
+        boolean oldDuesItem=false;
+        for(var item:end.get("readiness"))if("old_dues".equals(item.get("key").asText()))oldDuesItem=true;
+        assertTrue(oldDuesItem,"Home checklist reminds about old dues");
+    }
     @Test void freshDatabaseMigratesThroughV13() {
         assertEquals("17",db.one("select max(version::int)::text as v from flyway_schema_history where success").get("v"));
     }

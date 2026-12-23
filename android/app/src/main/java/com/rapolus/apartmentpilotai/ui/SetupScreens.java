@@ -20,6 +20,12 @@ public final class SetupScreens {
     private final FeatureHost h;
     private final Ui u;
     private LinearLayout b;
+    /** The server's step list and current step key, kept so combined screens know which steps are still open. */
+    private JSONArray steps=new JSONArray();
+    private String current="";
+    /** Admin screens: several server steps are finished from one screen, in the server's order. */
+    static final List<String> FLAT_KEYS=Arrays.asList("blocks","flats");
+    static final List<String> MONEY_KEYS=Arrays.asList("payment","maintenance","late_fee","opening_balance","old_dues");
     public SetupScreens(FeatureHost host) {
         h=host;
         u=h.components();
@@ -174,6 +180,7 @@ public final class SetupScreens {
     }
     // ---------- the wizard frame ----------
     private void wizard() {
+        moneyRows=null;
         h.pageTitle("Setup");
         get("/setup",r-> {
             JSONObject s=(JSONObject)r;
@@ -181,8 +188,8 @@ public final class SetupScreens {
                 finished(s);
                 return;
             }
-            JSONArray steps=s.getJSONArray("steps");
-            String current=s.optString("current");
+            steps=s.getJSONArray("steps");
+            current=s.optString("current");
             int index=0;
             JSONObject step=null;
             for(int i=0; i<steps.length(); i++)if(steps.getJSONObject(i).optString("key").equals(current)) {
@@ -190,6 +197,10 @@ public final class SetupScreens {
                 step=steps.getJSONObject(i);
             }
             if(step==null)return;
+            if("ADMIN".equals(s.optString("role"))) {
+                adminFrame();
+                return;
+            }
             header(steps,index,s.optInt("done"),s.optInt("total"),s.optInt("percent"));
             b.addView(u.text(step.optString("title"),22,true,R.color.ap_ink));
             u.gap(b,8);
@@ -208,6 +219,335 @@ public final class SetupScreens {
             out.setMinHeight(u.dp(44));
             out.setOnClickListener(v->h.exitSession());
             b.addView(out);
+        });
+    }
+    // ---------- Admin: two short screens, then "You're ready" ----------
+    private boolean isDone(String key) {
+        for(int i=0; i<steps.length(); i++) {
+            JSONObject st=steps.optJSONObject(i);
+            if(st!=null&&key.equals(st.optString("key")))return st.optBoolean("done");
+        }
+        return true;
+    }
+    private String group(String key) {
+        if(FLAT_KEYS.contains(key))return "flats";
+        if(MONEY_KEYS.contains(key))return "money";
+        return key;
+    }
+    /** Admin wizard: Apartment details only if sign-up did not already finish it, then Flats, then Money. */
+    private void adminFrame() {
+        if("invite".equals(current)) {
+            ready();
+            return;
+        }
+        List<String> groups=new ArrayList<>();
+        if(!isDone("apartment"))groups.add("apartment");
+        groups.add("flats");
+        groups.add("money");
+        String now=group(current);
+        int index=Math.max(0,groups.indexOf(now)),total=groups.size();
+        String title="flats".equals(now)?"Your flats":"money".equals(now)?"Monthly maintenance":"Apartment details";
+        h.pageTitle("Setup");
+        String line="Step "+(index+1)+" of "+total+("flats".equals(now)||"apartment".equals(now)?" · about 2 minutes":"");
+        b.addView(u.text(line,12,true,R.color.ap_sub));
+        u.gap(b,8);
+        ProgressBar bar=new ProgressBar(u.c,null,android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100);
+        bar.setProgress((index+1)*100/total);
+        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(u.color(R.color.ap_pine)));
+        bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(u.color(R.color.ap_line)));
+        bar.setContentDescription(line);
+        b.addView(bar,new LinearLayout.LayoutParams(-1,u.dp(8)));
+        u.gap(b,16);
+        b.addView(u.text(title,22,true,R.color.ap_ink));
+        u.gap(b,4);
+        String why="flats".equals(now)?"Families pick their own flat from this list when they join, so match your real door numbers.":"money".equals(now)?"A bill for every flat is made from this amount each month. Everything else here is optional.":"Residents see this name and address on every screen.";
+        b.addView(u.text(why,13,false,R.color.ap_sub));
+        u.gap(b,14);
+        if("flats".equals(now))flatsScreen();
+        else if("money".equals(now))moneyScreen();
+        else apartment();
+        u.gap(b,22);
+        TextView out=u.text("Sign out and continue later",12,false,R.color.ap_muted);
+        out.setGravity(Gravity.CENTER);
+        out.setMinHeight(u.dp(44));
+        out.setOnClickListener(v->h.exitSession());
+        b.addView(out);
+    }
+    /** Marks the given steps done one after another (the server re-checks each), then runs next. */
+    private void completeAll(List<String> keys,int i,Runnable next) {
+        while(i<keys.size()&&isDone(keys.get(i)))i++;
+        if(i>=keys.size()) {
+            h.resetCommandKey();
+            next.run();
+            return;
+        }
+        final int at=i;
+        post("/setup/steps/"+keys.get(at)+"/complete",new JSONObject(),r-> {
+            markDone(keys.get(at));
+            completeAll(keys,at+1,next);
+        });
+    }
+    private void markDone(String key) {
+        for(int i=0; i<steps.length(); i++) {
+            JSONObject st=steps.optJSONObject(i);
+            if(st!=null&&key.equals(st.optString("key")))try {
+                st.put("done",true);
+            } catch(JSONException ignored) {
+            }
+        }
+    }
+    /** Screen 1: blocks and the flat builder together. */
+    private void flatsScreen() {
+        get("/ops/blocks",br-> {
+            JSONArray blocks=(JSONArray)br;
+            get("/ops/flats",fr-> {
+                JSONArray flats=(JSONArray)fr;
+                blockPicker(blocks);
+                new FlatGenerator(h,u,b,blocks,flats,this::saveBlocksAndFlats,()->completeAll(FLAT_KEYS,0,h::refreshPage)).show();
+            });
+        });
+    }
+    private List<String> draftBlockNames(JSONArray existing) {
+        List<String> names=new ArrayList<>();
+        JSONArray chosen=h.pageDraft("setup-blocks").optJSONArray("names");
+        if(chosen!=null)for(int i=0; i<chosen.length(); i++)names.add(chosen.optString(i));
+        if(names.isEmpty())for(int i=0; i<existing.length(); i++)names.add(existing.optJSONObject(i).optString("name"));
+        if(names.isEmpty())names.add("A");
+        return names;
+    }
+    private void saveBlockNames(List<String> names,boolean rename) {
+        JSONArray arr=new JSONArray();
+        for(String n:names)arr.put(n);
+        h.savePageDraft("setup-blocks",obj("count",names.size(),"names",arr,"rename",rename));
+        // Flat numbers depend on the block names, so a built preview is rebuilt.
+        h.clearPageDraft("setup-flats");
+        h.refreshPage();
+    }
+    /** How many blocks (tap 1–6), named A, B, C… with an optional rename. */
+    private void blockPicker(JSONArray existing) {
+        List<String> names=draftBlockNames(existing);
+        boolean renaming=h.pageDraft("setup-blocks").optBoolean("rename");
+        LinearLayout c=u.card(b);
+        String[][] count=new String[1][];
+        count[0]=chips(c,"Blocks or towers",new String[] {
+            "1","2","3","4","5","6"
+        }
+        ,new String[] {
+            "1","2","3","4","5","6"
+        }
+        ,String.valueOf(Math.min(6,names.size())),()-> {
+            int n=Integer.parseInt(count[0][0]);
+            List<String> next=new ArrayList<>();
+            for(int k=0; k<n; k++)next.add(k<names.size()?names.get(k):String.valueOf((char)('A'+k)));
+            saveBlockNames(next,false);
+        });
+        if(!renaming) {
+            TextView line=u.text("Names: "+String.join(", ",names)+"   ·   Rename",13,false,R.color.ap_pine);
+            line.setMinHeight(u.dp(44));
+            line.setGravity(Gravity.CENTER_VERTICAL);
+            line.setContentDescription("Block names "+String.join(", ",names)+". Tap to rename.");
+            line.setOnClickListener(v->saveBlockNames(names,true));
+            c.addView(line);
+            return;
+        }
+        Ui.Fields f=new Ui.Fields(u,c);
+        List<EditText> inputs=new ArrayList<>();
+        for(int i=0; i<names.size(); i++) {
+            EditText e=f.field("block"+i,names.size()==1?"Building name (optional)":"Block "+(i+1),names.get(i),TEXT);
+            e.setFilters(new android.text.InputFilter[] {
+                new android.text.InputFilter.LengthFilter(20)
+            });
+            inputs.add(e);
+        }
+        u.button(c,"Done",R.drawable.ic_check,false,()->safe(()-> {
+            List<String> chosen=new ArrayList<>();
+            Set<String> seen=new HashSet<>();
+            for(EditText e:inputs) {
+                String name=e.getText().toString().trim().toUpperCase(Locale.ROOT);
+                if(name.isEmpty())name=String.valueOf((char)('A'+chosen.size()));
+                if(!name.matches("[A-Z0-9][A-Z0-9 -]{0,19}"))throw new IllegalArgumentException("Block names use letters and numbers only.");
+                if(!seen.add(name))throw new IllegalArgumentException("Each block needs a different name.");
+                chosen.add(name);
+            }
+            saveBlockNames(chosen,false);
+        }));
+    }
+    /** Creates any new blocks, saves every flat in one call, then finishes Blocks and Flats. */
+    private void saveBlocksAndFlats(JSONArray flats) {
+        get("/ops/blocks",br-> {
+            JSONArray existing=(JSONArray)br;
+            Set<String> have=new HashSet<>();
+            for(int i=0; i<existing.length(); i++)have.add(existing.optJSONObject(i).optString("name"));
+            Set<String> wanted=new LinkedHashSet<>();
+            for(int i=0; i<flats.length(); i++)wanted.add(flats.optJSONObject(i).optString("block"));
+            JSONArray names=new JSONArray();
+            for(String n:wanted)names.put(n);
+            createBlocksThen(names,0,have,()->post("/ops/flats/bulk",command(obj("flats",flats)),x-> {
+                h.resetCommandKey();
+                h.clearPageDraft("setup-flats");
+                h.clearPageDraft("setup-blocks");
+                completeAll(FLAT_KEYS,0,h::refreshPage);
+            }));
+        });
+    }
+    private void createBlocksThen(JSONArray names,int i,Set<String> have,Runnable next) {
+        if(i>=names.length()) {
+            next.run();
+            return;
+        }
+        String name=names.optString(i);
+        if(name.isEmpty()||have.contains(name)) {
+            createBlocksThen(names,i+1,have,next);
+            return;
+        }
+        post("/ops/blocks",command(obj("name",name)),x-> {
+            h.resetCommandKey();
+            have.add(name);
+            createBlocksThen(names,i+1,have,next);
+        });
+    }
+    /** Screen 2: the amount, with payment, late fee and starting money as optional one-tap rows. */
+    private void moneyScreen() {
+        String panel=h.pageDraft("setup-money").optString("panel");
+        if(!panel.isEmpty()) {
+            TextView back=u.text("‹  Back to maintenance",14,true,R.color.ap_pine);
+            back.setMinHeight(u.dp(44));
+            back.setGravity(Gravity.CENTER_VERTICAL);
+            back.setOnClickListener(v->closePanel());
+            b.addView(back);
+            u.gap(b,6);
+            if("payment".equals(panel))payment(false);
+            else if("late".equals(panel))lateFee("late_fee",false);
+            else openingBalance();
+            return;
+        }
+        get("/ops/settings",sr-> {
+            JSONObject settings=(JSONObject)sr;
+            moneyRows=()->moneyOptions(settings);
+            maintenance();
+        });
+    }
+    /** Drawn by the maintenance part just above its Save button. */
+    private Runnable moneyRows;
+    private void moneyOptions(JSONObject s) {
+        LinearLayout c=u.card(b);
+        boolean upi=!text(s,"upi").isEmpty(),bank=!text(s,"account").isEmpty();
+        optionRow(c,"How residents pay",upi?"UPI · "+text(s,"upi"):bank?"Bank · "+text(s,"bank")+" "+text(s,"account"):"Cash for now",upi||bank?"Change":"Add UPI / bank","payment");
+        String late=s.optBoolean("lateEnabled")?Ui.money(s.opt("lateFee"))+" after "+s.optInt("graceDays")+" days":"No late fee";
+        String rem=!s.has("reminders")||s.optBoolean("reminders")?"reminders on":"reminders off";
+        optionRow(c,"Late fee & reminders",late+" · "+rem,"Change","late");
+        boolean opened=!text(s,"openingDate").isEmpty();
+        optionRow(c,"Starting money",opened?Ui.money(s.opt("openingAmount"))+" from "+text(s,"openingDate"):"Start fresh · ₹0",opened?"":"Change","opening");
+        CheckBox owe=new CheckBox(u.c);
+        owe.setText("Some flats owe money from before (add it after setup)");
+        owe.setTextSize(u.sp(13));
+        owe.setTextColor(u.color(R.color.ap_ink));
+        owe.setMinHeight(u.dp(48));
+        owe.setChecked(h.pageDraft("setup-money").optBoolean("oldDues"));
+        owe.setOnCheckedChangeListener((v,on)->h.savePageDraft("setup-money",obj("oldDues",on)));
+        c.addView(owe);
+        u.gap(b,8);
+    }
+    private void optionRow(LinearLayout parent,String title,String value,String action,String panel) {
+        LinearLayout row=u.row();
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(u.dp(52));
+        LinearLayout words=u.column();
+        words.addView(u.text(title,14,true,R.color.ap_ink));
+        words.addView(u.text(value,12,false,R.color.ap_sub));
+        row.addView(words,new LinearLayout.LayoutParams(0,-2,1));
+        if(!action.isEmpty()) {
+            TextView go=u.text(action+" ›",13,true,R.color.ap_pine);
+            go.setMinHeight(u.dp(44));
+            go.setGravity(Gravity.CENTER_VERTICAL);
+            row.addView(go);
+            row.setContentDescription(title+", "+value+". "+action);
+            row.setOnClickListener(v-> {
+                JSONObject d=h.pageDraft("setup-money");
+                try {
+                    d.put("panel",panel);
+                } catch(JSONException ignored) {
+                }
+                h.savePageDraft("setup-money",d);
+                h.refreshPage();
+            });
+        }
+        parent.addView(row);
+        u.gap(parent,4);
+    }
+    private void closePanel() {
+        JSONObject d=h.pageDraft("setup-money");
+        d.remove("panel");
+        h.savePageDraft("setup-money",d);
+        h.refreshPage();
+    }
+    /** A sub-screen opened from the money screen returns there; elsewhere it finishes its own step. */
+    private void stepDone(String key) {
+        if("money".equals(group(current))&&"ADMIN".equals(role())&&!h.pageDraft("setup-money").optString("panel").isEmpty()) {
+            h.resetCommandKey();
+            closePanel();
+            return;
+        }
+        complete(key);
+    }
+    private String role() {
+        return h.client().account()==null?"":h.client().account().optString("role");
+    }
+    /** Saves ₹0 as the starting money if none was entered, notes old dues for later, then finishes every money step. */
+    private void finishMoney() {
+        h.savePageDraft("setup-maintenance",new JSONObject());
+        boolean oldDues=h.pageDraft("setup-money").optBoolean("oldDues");
+        Runnable finish=()->completeAll(MONEY_KEYS,0,()-> {
+            h.clearPageDraft("setup-money");
+            h.refreshPage();
+        });
+        Runnable later=()-> {
+            if(oldDues)post("/setup/later/old_dues",new JSONObject(),x->finish.run());
+            else finish.run();
+        };
+        get("/ops/settings",sr-> {
+            if(!text((JSONObject)sr,"openingDate").isEmpty()) {
+                later.run();
+                return;
+            }
+            String date=YearMonth.now(ZoneId.of("Asia/Kolkata")).atDay(1).toString();
+            post("/ops/opening",obj("date",date,"amount",0),x->later.run());
+        });
+    }
+    /** "You're ready": the invite code is made automatically, shared in one tap, then straight to Home. */
+    private void ready() {
+        h.pageTitle("You're ready");
+        get("/invites/current",r-> {
+            JSONObject inv=(JSONObject)r;
+            boolean tried=h.pageDraft("setup-ready").optBoolean("tried");
+            if(!inv.optBoolean("exists")&&!tried) {
+                h.savePageDraft("setup-ready",obj("tried",true));
+                h.requestApi("POST","/invites",command(new JSONObject()),x-> {
+                    h.resetCommandKey();
+                    String until=LocalDate.now(ZoneId.of("Asia/Kolkata")).plusDays(30).toString();
+                    h.requestApi("PUT","/invites/current/expiry",obj("expiry",until),y->h.refreshPage());
+                });
+                return;
+            }
+            LinearLayout top=u.row();
+            top.setGravity(Gravity.CENTER_VERTICAL);
+            TextView tick=u.text("✓",22,true,R.color.ap_bg);
+            tick.setGravity(Gravity.CENTER);
+            GradientDrawable d=new GradientDrawable();
+            d.setShape(GradientDrawable.OVAL);
+            d.setColor(u.color(R.color.ap_green));
+            tick.setBackground(d);
+            tick.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            top.addView(tick,new LinearLayout.LayoutParams(u.dp(44),u.dp(44)));
+            TextView title=u.text("You're ready",24,true,R.color.ap_ink);
+            title.setPadding(u.dp(12),0,0,0);
+            top.addView(title);
+            b.addView(top);
+            u.gap(b,8);
+            b.addView(u.text("Share this code so families can join. You approve each one.",13,false,R.color.ap_sub));
+            u.gap(b,14);
+            invite();
         });
     }
     private void header(JSONArray steps,int index,int done,int total,int percent)throws JSONException {
@@ -396,7 +736,7 @@ public final class SetupScreens {
                 c.addView(u.text("Residents pay in cash",14,true,R.color.ap_ink));
                 u.gap(c,4);
                 c.addView(u.text("No UPI ID or bank account has been added yet. Residents pay the Admin or Treasurer in cash, and it is recorded in the app.",12,false,R.color.ap_sub));
-                primary(b,"That's right",()->complete(key));
+                primary(b,"That's right",()->stepDone(key));
                 secondary(b,"Add UPI or bank details",R.drawable.ic_settings,()-> {
                     h.savePageDraft("setup-payment",obj("edit",true));
                     h.refreshPage();
@@ -410,7 +750,7 @@ public final class SetupScreens {
                 u.kv(c,"Payee",text(s,"payee"));
                 if(!text(s,"upi").isEmpty())u.kv(c,"UPI ID",text(s,"upi"));
                 if(!text(s,"account").isEmpty())u.kv(c,"Bank account",text(s,"bank")+" · "+text(s,"account")+" · "+text(s,"ifsc"));
-                primary(b,"These are correct",()->complete("payment_check"));
+                primary(b,"These are correct",()->stepDone("payment_check"));
                 secondary(b,"Something is wrong. Fix it",R.drawable.ic_settings,()-> {
                     h.savePageDraft("setup-payment",obj("edit",true));
                     h.refreshPage();
@@ -423,7 +763,7 @@ public final class SetupScreens {
             cash.addView(u.text("Cash works without any details. Add UPI or a bank account now or later in Settings, and residents will see them.",12,false,R.color.ap_sub));
             secondary(b,"Cash only for now · add UPI or bank later",R.drawable.ic_wallet,()-> {
                 h.savePageDraft("setup-payment",new JSONObject());
-                complete(key);
+                stepDone(key);
             });
             LinearLayout c=u.card(b);
             c.addView(u.text("UPI or bank (optional)",14,true,R.color.ap_ink));
@@ -446,7 +786,7 @@ public final class SetupScreens {
                 String upi=f.get("upi"),account=f.get("account"),ifsc=f.get("ifsc").toUpperCase(Locale.ROOT);
                 if(f.get("payee").isEmpty()&&upi.isEmpty()&&account.isEmpty()&&ifsc.isEmpty()&&f.get("bank").isEmpty()) {
                     h.savePageDraft("setup-payment",new JSONObject());
-                    complete(key);
+                    stepDone(key);
                     return;
                 }
                 if(f.get("payee").isEmpty())throw new IllegalArgumentException("Enter the account name for the UPI or bank details.");
@@ -455,7 +795,7 @@ public final class SetupScreens {
                 if(!ifsc.isEmpty()&&!ifsc.matches("[A-Z]{4}0[A-Z0-9]{6}"))throw new IllegalArgumentException("Check the IFSC, for example HDFC0001234.");
                 post("/ops/settings/payment",command(obj("payee",f.get("payee"),"upi",upi,"bank",f.get("bank"),"account",account,"ifsc",ifsc)),x-> {
                     h.savePageDraft("setup-payment",new JSONObject());
-                    complete(key);
+                    stepDone(key);
                 });
             });
         });
@@ -469,7 +809,8 @@ public final class SetupScreens {
                 u.kv(c,"Amount per flat",Ui.money(rule.opt("amount")));
                 u.kv(c,"Due day","Day "+rule.optInt("dueDay")+" of every month");
                 u.kv(c,"Starts",text(rule,"effectiveMonth"));
-                primary(b,"Keep this & continue",()->complete("maintenance"));
+                if(moneyRows!=null)moneyRows.run();
+                primary(b,moneyRows!=null?"Finish setup":"Keep this & continue",()->maintenanceDone());
                 secondary(b,"Change the amount",R.drawable.ic_settings,()-> {
                     h.savePageDraft("setup-maintenance",obj("edit",true));
                     h.refreshPage();
@@ -536,13 +877,14 @@ public final class SetupScreens {
                 now.toString(),now.plusMonths(1).toString()
             }
             ,now.toString(),null);
+            if(moneyRows!=null)moneyRows.run();
             u.note(b,"Bills already sent are never changed later. You can change single flats any time in Money → Flat-specific rates.");
-            primary(b,"Save & continue",()-> {
+            primary(b,moneyRows!=null?"Finish setup":"Save & continue",()-> {
                 if("same".equals(mode[0])) {
                     java.math.BigDecimal amount=money(f.get("amount"));
                     post("/billing/rules",obj("amount",amount,"effective",month[0],"billingDay",1,"dueDay",Integer.parseInt(due[0])),x-> {
                         h.savePageDraft("setup-maintenance",new JSONObject());
-                        complete("maintenance");
+                        maintenanceDone();
                     });
                     return;
                 }
@@ -563,6 +905,11 @@ public final class SetupScreens {
             });
         }
     }
+    /** On the Admin's money screen the amount finishes all money steps; on its own it finishes just this one. */
+    private void maintenanceDone() {
+        if(moneyRows!=null)finishMoney();
+        else complete("maintenance");
+    }
     private java.math.BigDecimal money(String text) {
         java.math.BigDecimal amount;
         try {
@@ -577,7 +924,7 @@ public final class SetupScreens {
     private void saveSizeRates(List<JSONObject> flats,int[] sizeOf,java.math.BigDecimal[] perSize,String[] names,List<Integer> special,int next,String month,String batch) {
         if(next>=special.size()) {
             h.savePageDraft("setup-maintenance",new JSONObject());
-            complete("maintenance");
+            maintenanceDone();
             return;
         }
         int i=special.get(next);
@@ -731,7 +1078,7 @@ public final class SetupScreens {
                 LinearLayout c=u.card(b);
                 u.kv(c,"Late fee",s.optBoolean("lateEnabled")?Ui.money(s.opt("lateFee"))+" after "+s.optInt("graceDays")+" days":"No late fee");
                 u.kv(c,"Reminders",s.optBoolean("reminders")?"On":"Off");
-                primary(b,"Looks right",()->complete(key));
+                primary(b,"Looks right",()->stepDone(key));
                 secondary(b,"Change",R.drawable.ic_settings,()-> {
                     h.savePageDraft("setup-late",obj("edit",true));
                     h.refreshPage();
@@ -782,7 +1129,7 @@ public final class SetupScreens {
                     h.resetCommandKey();
                     post("/ops/settings/reminders",command(obj("reminders",rf.checked("reminders"),"dueNotify",rf.checked("dueNotify"))),y-> {
                         h.savePageDraft("setup-late",new JSONObject());
-                        complete(key);
+                        stepDone(key);
                     });
                 });
             });
@@ -794,7 +1141,7 @@ public final class SetupScreens {
             if(!text(s,"openingDate").isEmpty()) {
                 LinearLayout c=u.card(b);
                 u.kv(c,"Existing balance",Ui.money(s.opt("openingAmount"))+" on "+text(s,"openingDate"));
-                primary(b,"Continue",()->complete("opening_balance"));
+                primary(b,"Continue",()->stepDone("opening_balance"));
                 return;
             }
             LinearLayout c=u.card(b);
@@ -815,9 +1162,9 @@ public final class SetupScreens {
                     throw new IllegalArgumentException("Enter the amount, or tap Starting from ₹0.");
                 }
                 if(amount.signum()<0)throw new IllegalArgumentException("The amount cannot be negative.");
-                post("/ops/opening",obj("date",date,"amount",amount),x->complete("opening_balance"));
+                post("/ops/opening",obj("date",date,"amount",amount),x->stepDone("opening_balance"));
             });
-            secondary(b,"Starting from ₹0",R.drawable.ic_wallet,()->post("/ops/opening",obj("date",date,"amount",0),x->complete("opening_balance")));
+            secondary(b,"Starting from ₹0",R.drawable.ic_wallet,()->post("/ops/opening",obj("date",date,"amount",0),x->stepDone("opening_balance")));
         });
     }
     /** "No" completes the step; "Yes" opens the real screen and comes back here with a Done button. */
@@ -875,8 +1222,13 @@ public final class SetupScreens {
             String apartment=h.client().account()==null?"our apartment":h.client().account().optString("apartmentName","our apartment");
             String message="Join *"+apartment+"* in ApartmentCare.\n1. Install the app: "+PLAY_LINK+"\n2. Tap Join with invite and enter code: *"+code+"*\n3. Choose your flat. The Admin will approve you.\nCode valid until "+inv.optString("expiresOn")+".";
             primary(b,"Share with residents",()->h.activity().startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,message),"Share invite")));
-            u.note(b,"Tip: share it in your apartment WhatsApp group.");
-            secondary(b,"I've shared it. Continue",R.drawable.ic_check,()->complete("invite"));
+            u.note(b,"Tip: share it in your apartment WhatsApp group. Your Home screen shows what to do next, such as approving families and choosing a Treasurer.");
+            // Straight to Home: no separate "All set" screen after this one.
+            secondary(b,"Go to my dashboard",R.drawable.ic_home,()->post("/setup/steps/invite/complete",new JSONObject(),x-> {
+                h.resetCommandKey();
+                h.clearPageDraft("setup-ready");
+                h.openPageWithBackTarget("home","","home");
+            }));
         });
     }
     // ---------- Treasurer and resident steps ----------

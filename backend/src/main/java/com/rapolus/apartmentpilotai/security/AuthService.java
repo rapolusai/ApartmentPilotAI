@@ -98,9 +98,16 @@ import org.springframework.transaction.annotation.Transactional;
         if(db.find("select id from ap_user where mobile=?",r.mobile()).isPresent())throw ApiError.conflict("An account already exists for these details. Sign in or contact your apartment admin.");
         UUID tenant=UUID.randomUUID(),user=UUID.randomUUID();
         db.update("insert into ap_tenant(id,name,city,address,pincode) values(?,?,?,?,?)",tenant,r.apartmentName().trim(),r.city().trim(),r.address()==null?"":r.address().trim(),r.pinCode()==null?"":r.pinCode());
-        db.update("insert into ap_block(id,tenant_id,name) values(?,?,'A')",UUID.randomUUID(),tenant);
-        for(int i=1; i<=r.flats(); i++)db.update("insert into ap_flat(id,tenant_id,label) values(?,?,?)",UUID.randomUUID(),tenant,"A-"+(100+i));
+        // Older apps send a flat count and get placeholder flats A-101 and up. Newer apps leave it out and
+        // build the real blocks and flats in the first setup step, so nothing has to be renamed later.
+        if(r.flats()!=null) {
+            db.update("insert into ap_block(id,tenant_id,name) values(?,?,'A')",UUID.randomUUID(),tenant);
+            for(int i=1; i<=r.flats(); i++)db.update("insert into ap_flat(id,tenant_id,label) values(?,?,?)",UUID.randomUUID(),tenant,"A-"+(100+i));
+        }
         db.update("insert into ap_user(id,tenant_id,name,mobile,pin_hash,role,status) values(?,?,?,?,?,'ADMIN','ACTIVE')",user,tenant,r.name().trim(),r.mobile(),encoder.encode(r.pin()));
+        // Sign-up already collected everything the "Apartment details" setup step asks for, so it is not asked twice.
+        if(r.address()!=null&&!r.address().isBlank()&&r.pinCode()!=null&&r.pinCode().matches("[0-9]{6}"))
+            db.update("insert into ap_setup_step(tenant_id,user_id,step_key,completed_by) values(?,null,'apartment',?) on conflict do nothing",tenant,user);
         db.audit(tenant,user,"APARTMENT_CREATED",tenant,null,r.apartmentName());
         return issueSession(user);
     }

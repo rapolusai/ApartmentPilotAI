@@ -34,6 +34,21 @@ final class AuthRegistrationTest {
         verify(db).update(startsWith("insert into ap_user"),any(UUID.class),any(UUID.class),eq("Owner"),eq("9876543210"),eq("hashed-pin"));
         assertNotNull(result.get("token"));
     }
+    @Test void signUpTicksApartmentDetailsAndOldAppsStillGetPlaceholderFlats() {
+        when(encoder.encode("482915")).thenReturn("hashed-pin");
+        when(db.one(anyString(),any())).thenReturn(Map.of("role","ADMIN"));
+        service.register(details());
+        verify(db,times(5)).update(startsWith("insert into ap_flat"),any(UUID.class),any(UUID.class),anyString());
+        verify(db).update(contains("'apartment'"),any(UUID.class),any(UUID.class));
+    }
+    @Test void newAppsSignUpWithoutAFlatCount() {
+        when(encoder.encode("482915")).thenReturn("hashed-pin");
+        when(db.one(anyString(),any())).thenReturn(Map.of("role","ADMIN"));
+        service.register(new Requests.Register("Owner","9876543210","482915","Community","Hyderabad",null,"Street 1","500001"));
+        verify(db,never()).update(startsWith("insert into ap_flat"),any(),any(),any());
+        verify(db,never()).update(startsWith("insert into ap_block"),any(),any());
+        verify(db).update(contains("'apartment'"),any(UUID.class),any(UUID.class));
+    }
     @Test void receiptReturnsOnlyBoundRequestStatusNotAuthentication() {
         when(db.one(anyString(),eq(Tokens.digest("receipt-secret")))).thenReturn(Map.of("status","ACTIVE","apartmentName","Community","flatLabel","A-101"));
         var result=service.joinStatus("receipt-secret");
