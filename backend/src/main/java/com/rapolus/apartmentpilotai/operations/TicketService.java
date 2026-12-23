@@ -59,6 +59,11 @@ import java.time.*;
         event(a,id,"OPEN","Reported");
         if(kind.equals("ISSUE"))db.update("insert into ap_ticket_follow(tenant_id,ticket_id,user_id) values(?,?,?) on conflict do nothing",a.tenantId(),id,a.id());
         db.notifyStaff(a.tenantId(),"TICKET:"+id,"New "+kind.toLowerCase(Locale.ROOT),title,"ticket:"+id);
+        var assigned=alerts.autoAssignee(a.tenantId(),category);
+        if(assigned!=null) {
+            db.update("update ap_ticket set status='ASSIGNED',vendor_id=?,updated_at=now() where tenant_id=? and id=? and vendor_id is null",assigned.get("id"),a.tenantId(),id);
+            event(a,id,"ASSIGNED","Assigned automatically to "+assigned.get("name"));
+        }
         alerts.queue(a,id,false);
         c.remember(a,"TICKET_CREATE",p,id);
         c.audit(a,"TICKET_CREATED",id,null,title);

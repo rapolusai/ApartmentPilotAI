@@ -90,6 +90,13 @@ import org.springframework.transaction.annotation.Transactional;
         }
         return null;
     }
+    /** When the Admin's technician alerts are on, the first active technician of the issue's type is assigned to a new issue. */
+    public Map<String,Object> autoAssignee(UUID tenant,String issueCategory) {
+        var settings=db.find("select tech_alerts from ap_settings where tenant_id=?",tenant);
+        if(settings.isEmpty()||!Boolean.TRUE.equals(settings.get().get("techAlerts")))return null;
+        var techs=technicians(tenant,issueCategory,false);
+        return techs.isEmpty()?null:techs.get(0);
+    }
     /**
      * Queues alerts for a ticket when the Admin has switched them on. Automatic alerts go once per technician per issue;
      * a manual "Send again" from staff queues a fresh one. Returns how many were queued.

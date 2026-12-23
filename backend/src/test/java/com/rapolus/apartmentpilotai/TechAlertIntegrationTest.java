@@ -125,9 +125,10 @@ class TechAlertIntegrationTest {
         vendor(admin,"Ramesh Electric","Electrician",  "9000000001",true,true);
         // Switch off (default): nothing is queued.
         assertFalse(call("GET","/ops/settings",null,admin.token()).body().get("techAlerts").asBoolean());
-        issue(resident,"Lift","Lift not working");
+        String offTicket=issue(resident,"Lift","Lift not working");
         alerts.sendPending();
         assertEquals(0,SENT.size());
+        assertEquals("OPEN",call("GET","/ops/tickets/"+offTicket,null,admin.token()).body().get("status").asText(),"No auto-assign while alerts are off");
         alertsOn(admin,true);
         String ticket=issue(resident,"Lift","Lift stopped again");
         assertEquals(1,db.count("select count(*) from ap_tech_alert where ticket_id=?::uuid",ticket));
@@ -145,6 +146,8 @@ class TechAlertIntegrationTest {
         for(String p:sent.params())assertFalse(p.contains("\n"));
         // Staff see the history; the resident sees only that the technician was alerted.
         var staffView=call("GET","/ops/tickets/"+ticket,null,admin.token()).body();
+        assertEquals("ASSIGNED",staffView.get("status").asText(),"Matching technician is assigned automatically");
+        assertEquals("Suresh Lifts",staffView.get("vendorName").asText());
         assertEquals("SENT",staffView.get("techAlerts").get(0).get("status").asText());
         assertEquals("Suresh Lifts",staffView.get("techAlerts").get(0).get("name").asText());
         var residentView=call("GET","/ops/tickets/"+ticket,null,resident).body();
