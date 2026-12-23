@@ -989,11 +989,16 @@ import java.util.*;
         title(kind.equals("VENDOR")?"Vendors":"Contacts");
         String route=kind.equals("VENDOR")?"vendor":"contact";
         if(h.isStaff())u.button(b,"Add "+route,R.drawable.ic_plus,true,()->go(route+"-form"));
+        // One request at a time: the host ignores a GET started while another is still loading.
         if(kind.equals("VENDOR")&&h.isAdmin())get("/ops/settings",s-> {
             boolean on=((JSONObject)s).optBoolean("techAlerts");
             LinearLayout alerts=card();
             row(alerts,"WhatsApp alerts to technicians",on?"On · new issues alert the matching technician":"Off · tap to turn on",R.drawable.ic_bell,"technician-alert-settings");
+            contactList(kind,route);
         });
+        else contactList(kind,route);
+    }
+    private void contactList(String kind,String route) {
         get("/ops/contacts?kind="+kind,r-> {
             JSONArray arr=(JSONArray)r;
             if(arr.length()==0)u.empty(b,R.drawable.ic_phone,kind.equals("VENDOR")?"No technicians yet":"No contacts yet",kind.equals("VENDOR")?"Add your lift, electrical, plumbing and other technicians.":"Add verified apartment contacts.");
