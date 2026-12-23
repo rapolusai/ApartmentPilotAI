@@ -518,7 +518,7 @@ public final class SetupScreens {
     }
     /** "You're ready": the invite code is made automatically, shared in one tap, then straight to Home. */
     private void ready() {
-        h.pageTitle("You're ready");
+        h.pageTitle("Setup");
         get("/invites/current",r-> {
             JSONObject inv=(JSONObject)r;
             boolean tried=h.pageDraft("setup-ready").optBoolean("tried");
