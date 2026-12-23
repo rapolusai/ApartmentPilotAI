@@ -10,9 +10,11 @@ import java.time.*;
 @Service public class TicketService {
     private final Db db;
     private final Commands c;
-    public TicketService(Db db,Commands c) {
+    private final TechAlertService alerts;
+    public TicketService(Db db,Commands c,TechAlertService alerts) {
         this.db=db;
         this.c=c;
+        this.alerts=alerts;
     }
     public List<Map<String,Object>> list(Account a,String kind) {
         if(!Set.of("ISSUE","COMPLAINT").contains(kind))throw new IllegalArgumentException("Invalid issue type.");
@@ -27,6 +29,14 @@ import java.time.*;
         t.put("events",db.rows("select e.id,e.message,e.status,e.created_at,u.name as actor from ap_ticket_event e join ap_user u on u.id=e.actor_id where e.tenant_id=? and e.ticket_id=? order by e.created_at",a.tenantId(),id));
         t.put("following",db.count("select count(*) from ap_ticket_follow where ticket_id=? and user_id=?",id,a.id())>0);
         t.put("affectedCount",db.count("select count(distinct u.flat_id) from ap_ticket_follow f join ap_user u on u.id=f.user_id where f.ticket_id=? and u.status='ACTIVE'",id));
+        // Technician a flat member can call (residents only see one the Admin made visible to residents).
+        var tech=alerts.callable(a,t);
+        if(tech!=null)t.put("technician",tech);
+        var sent=alerts.history(a.tenantId(),id);
+        if(a.staff()) {
+            t.put("techAlerts",sent);
+            t.put("techAlertsReady",alerts.ready());
+        } else t.put("technicianAlerted",sent.stream().anyMatch(x->!"FAILED".equals(x.get("status"))));
         return t;
     }
     public List<Map<String,Object>> affected(Account a,UUID id) {
@@ -49,9 +59,17 @@ import java.time.*;
         event(a,id,"OPEN","Reported");
         if(kind.equals("ISSUE"))db.update("insert into ap_ticket_follow(tenant_id,ticket_id,user_id) values(?,?,?) on conflict do nothing",a.tenantId(),id,a.id());
         db.notifyStaff(a.tenantId(),"TICKET:"+id,"New "+kind.toLowerCase(Locale.ROOT),title,"ticket:"+id);
+        alerts.queue(a,id,false);
         c.remember(a,"TICKET_CREATE",p,id);
         c.audit(a,"TICKET_CREATED",id,null,title);
         return Map.of("id",id);
+    }
+    /** Staff "Send again": queues a fresh WhatsApp alert to the matching technicians. */
+    @Transactional public Object alertAgain(Account a,UUID id) {
+        a.requireStaff();
+        db.lockTenant(a.tenantId());
+        get(a,id);
+        return Map.of("queued",alerts.queue(a,id,true));
     }
     private void event(Account a,UUID id,String status,String note) {
         db.update("insert into ap_ticket_event(id,tenant_id,ticket_id,actor_id,message,status) values(?,?,?,?,?,?)",UUID.randomUUID(),a.tenantId(),id,a.id(),note,status);

@@ -267,7 +267,10 @@ import java.time.*;
     }
     public List<Map<String,Object>> contacts(Account a,String kind) {
         if(!Set.of("VENDOR","CONTACT").contains(kind))throw new IllegalArgumentException("Invalid contact type.");
-        return db.rows("select * from ap_contact where tenant_id=? and kind=?"+(a.staff()?"":" and public=true and active=true")+" order by name",a.tenantId(),kind);
+        var rows=db.rows("select * from ap_contact where tenant_id=? and kind=?"+(a.staff()?"":" and public=true and active=true")+" order by name",a.tenantId(),kind);
+        // The issue category this vendor answers (older vendors have free-text service names).
+        if(kind.equals("VENDOR"))rows.forEach(r->r.put("issueCategory",TechAlertService.category(String.valueOf(r.get("category")))));
+        return rows;
     }
     @Transactional public Object saveContact(Account a,UUID id,Map<String,Object> p) {
         p=Commands.scoped(p,id);
@@ -280,10 +283,12 @@ import java.time.*;
         LocalDate amc=V.optionalDate(p,"amcEnd");
         if(id==null) {
             id=UUID.randomUUID();
-            db.update("insert into ap_contact(id,tenant_id,kind,name,category,phone,notes,public,active,amc_end) values(?,?,?,?,?,?,?,?,?,?)",id,a.tenantId(),kind,name,category,phone,notes,V.bool(p,"public",true),V.bool(p,"active",true),V.sql(amc));
+            db.update("insert into ap_contact(id,tenant_id,kind,name,category,phone,notes,public,active,amc_end,whatsapp_alerts) values(?,?,?,?,?,?,?,?,?,?,?)",id,a.tenantId(),kind,name,category,phone,notes,V.bool(p,"public",true),V.bool(p,"active",true),V.sql(amc),V.bool(p,"whatsappAlerts",true));
         } else {
             db.one("select id from ap_contact where tenant_id=? and id=?",a.tenantId(),id);
             db.update("update ap_contact set kind=?,name=?,category=?,phone=?,notes=?,public=?,active=?,amc_end=? where id=? and tenant_id=?",kind,name,category,phone,notes,V.bool(p,"public",true),V.bool(p,"active",true),V.sql(amc),id,a.tenantId());
+            // Older app versions do not send the switch; only change it when it is sent.
+            if(p.containsKey("whatsappAlerts"))db.update("update ap_contact set whatsapp_alerts=? where id=? and tenant_id=?",V.bool(p,"whatsappAlerts",true),id,a.tenantId());
         }
         commands.remember(a,"CONTACT",p,id);
         commands.audit(a,"CONTACT_SAVED",id,null,name);

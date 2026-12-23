@@ -181,6 +181,10 @@ import java.util.*;
     @PostMapping("/tickets/{id}/comments") Object comment(@AuthenticationPrincipal Account a,@PathVariable UUID id,@RequestBody Map<String,Object> p) {
         return tickets.comment(a,id,p);
     }
+    @PostMapping("/tickets/{id}/alert") Object alert(@AuthenticationPrincipal Account a,@PathVariable UUID id) {
+        RateGate.enforce(gate.count("tech-alert:"+a.id()),10);
+        return tickets.alertAgain(a,id);
+    }
     @PostMapping("/tickets/{id}/follow") Object follow(@AuthenticationPrincipal Account a,@PathVariable UUID id) {
         return tickets.follow(a,id);
     }

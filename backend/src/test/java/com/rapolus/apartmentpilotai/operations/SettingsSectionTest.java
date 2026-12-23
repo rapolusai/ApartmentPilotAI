@@ -14,7 +14,7 @@ import static org.mockito.Mockito.*;
 class SettingsSectionTest {
     private final Db db=mock(Db.class);
     private final Commands commands=mock(Commands.class);
-    private final AccountingService service=spy(new AccountingService(db,commands));
+    private final AccountingService service=spy(new AccountingService(db,commands,org.mockito.Mockito.mock(TechAlertService.class)));
     private final Account admin=new Account(UUID.randomUUID(),UUID.randomUUID(),null,"QA","ADMIN");
 
     @Test void oneFormPreservesUnrelatedCurrentSettings() {

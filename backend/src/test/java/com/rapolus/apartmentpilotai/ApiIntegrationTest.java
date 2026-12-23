@@ -76,7 +76,7 @@ class ApiIntegrationTest {
         return login.body().get("token").asText();
     }
     @Test void freshDatabaseMigratesThroughV13() {
-        assertEquals("17",db.one("select max(version::int)::text as v from flyway_schema_history where success").get("v"));
+        assertEquals("18",db.one("select max(version::int)::text as v from flyway_schema_history where success").get("v"));
     }
     @Test void staleTokenDoesNotBlockPublicRoutesButStillExpiresProtectedOnes() throws Exception {
         String stale="not-a-real-session-token";

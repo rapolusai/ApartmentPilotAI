@@ -11,7 +11,7 @@ import static org.mockito.Mockito.*;
 class RecurringCommandTest {
     private final Db db=mock(Db.class);
     private final Commands commands=mock(Commands.class);
-    private final AccountingService service=new AccountingService(db,commands);
+    private final AccountingService service=new AccountingService(db,commands,org.mockito.Mockito.mock(TechAlertService.class));
     private final Account admin=new Account(UUID.randomUUID(),UUID.randomUUID(),null,"QA","ADMIN");
     private final UUID id=UUID.randomUUID(),expense=UUID.randomUUID();
     private final String cycle=LocalDate.now().plusDays(10).toString();
