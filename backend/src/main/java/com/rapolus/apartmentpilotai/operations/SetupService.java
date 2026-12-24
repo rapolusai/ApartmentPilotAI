@@ -124,7 +124,7 @@ import java.util.*;
         List<Map<String,Object>> out=new ArrayList<>();
         out.add(item("join",pending>0?pending+(pending==1?" family is":" families are")+" waiting for approval":"Approve families who ask to join",joined+" of "+flats+" flats joined",pending==0&&joined>0,"join-requests","","Open a request, check the person and flat, then approve."));
         out.add(item("treasurer","Choose a Treasurer","The Treasurer checks payments and records expenses",db.count("select count(*) from ap_user where tenant_id=? and status='ACTIVE' and role='TREASURER'",t)>0,"roles","","Tap a member, then change their role to Treasurer."));
-        out.add(item("second_admin","Add a second Admin","The person who records a payment can never approve it",db.count("select count(*) from ap_user where tenant_id=? and status='ACTIVE' and role='ADMIN'",t)>1,"roles","","Tap a trusted member, then change their role to Admin."));
+        out.add(item("second_admin","Add a second Admin","Share the work, and keep the apartment running if you are away",db.count("select count(*) from ap_user where tenant_id=? and status='ACTIVE' and role='ADMIN'",t)>1,"roles","","Tap a trusted member, then change their role to Admin."));
         out.add(item("welcome","Post a welcome notice","Tell everyone the apartment now uses ApartmentCare",db.count("select count(*) from ap_notice where tenant_id=? and status='PUBLISHED'",t)>0,"notices","Create notice","Tap here to write your first notice."));
         // Only when the Admin said at setup that some flats owe money from before.
         if(db.count("select count(*) from ap_setup_step where tenant_id=? and user_id is null and step_key='later:old_dues'",t)>0)
@@ -238,10 +238,11 @@ import java.util.*;
         boolean get="GET".equals(method);
         if(get&&(p.equals("/ops/settings")||p.equals("/ops/apartment")||p.startsWith("/notifications")))return true;
         return switch(role) {
-            case "ADMIN" -> p.equals("/ops/apartment")||p.startsWith("/ops/blocks")||p.startsWith("/ops/flats")||p.startsWith("/ops/settings")||p.equals("/flats")
+            // My flat: the Admin answers "Do you live here?" right after the flats step, still inside setup.
+            case "ADMIN" -> p.equals("/ops/my-flat")||p.equals("/ops/apartment")||p.startsWith("/ops/blocks")||p.startsWith("/ops/flats")||p.startsWith("/ops/settings")||p.equals("/flats")
                 ||p.startsWith("/billing/rules")||p.equals("/ops/opening")||p.startsWith("/ops/charges")||p.startsWith("/invites")
                 ||p.startsWith("/ops/rate-overrides")||p.startsWith("/ops/subscription")||p.equals("/ops/referrals/claim");
-            case "TREASURER" -> p.startsWith("/ops/settings")||p.startsWith("/ops/recurring")||p.startsWith("/ops/contacts")
+            case "TREASURER" -> p.equals("/ops/my-flat")||p.startsWith("/ops/settings")||p.startsWith("/ops/recurring")||p.startsWith("/ops/contacts")
                 ||(get&&(p.startsWith("/payments")||p.startsWith("/expenses")||p.startsWith("/reports")||p.startsWith("/billing/rules")));
             default -> p.startsWith("/ops/vehicles")
                 ||(get&&(p.startsWith("/bills")||p.startsWith("/notices")||p.startsWith("/ops/tickets")||p.equals("/ops/flats")));

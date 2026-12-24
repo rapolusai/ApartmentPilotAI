@@ -220,6 +220,31 @@ class TechAlertIntegrationTest {
         assertEquals(0,db.count("select count(*) from ap_tech_alert where ticket_id=?::uuid",none));
         assertFalse(call("GET","/ops/settings",null,admin.token()).body().get("whatsappReady").asBoolean());
     }
+    @Test void reporterGetsReadyWhatsAppMessageForTheirOwnPhone() throws Exception {
+        var admin=register();
+        String resident=resident(admin,"A-104");
+        vendor(admin,"Suresh Lifts","Lift","98480 12345",true,true);
+        vendor(admin,"Hidden Plumber","Plumbing","9111111111",false,true);
+        ready=false; // WhatsApp Business API not set up: the share link is the way to send.
+        var off=call("POST","/ops/tickets",Map.of("kind","ISSUE","title","Lift down","category","Lift","scope","ALL","description","x","priority","NORMAL","requestKey",key()),resident).body();
+        assertNull(off.get("whatsappShare"),"Admin switch off: no WhatsApp");
+        alertsOn(admin,true);
+        var created=call("POST","/ops/tickets",Map.of("kind","ISSUE","title","Lift stuck","category","Lift","scope","ALL","description","Stuck on 3rd floor","priority","URGENT","requestKey",key()),resident).body();
+        var share=created.get("whatsappShare");
+        assertEquals("919848012345",share.get("to").asText());
+        assertEquals("Suresh Lifts",share.get("name").asText());
+        String text=share.get("text").asText();
+        assertTrue(text.startsWith("New Lift issue at Green Meadows"),text);
+        assertTrue(text.contains("Problem: Lift stuck: Stuck on 3rd floor"),text);
+        assertTrue(text.contains("Reported by: Synthetic Resident"),text);
+        assertTrue(text.contains("Apartment contact: Ravi Admin (Admin) "+admin.mobile()),text);
+        assertEquals("919848012345",call("GET","/ops/tickets/"+created.get("id").asText(),null,resident).body().get("whatsappShare").get("to").asText());
+        // Hidden technician: the resident's message goes to the Admin; staff still get the technician.
+        var plumbing=call("POST","/ops/tickets",Map.of("kind","ISSUE","title","Leak","category","Plumbing","scope","ALL","description","x","priority","NORMAL","requestKey",key()),resident).body();
+        assertEquals("91"+admin.mobile(),plumbing.get("whatsappShare").get("to").asText());
+        assertEquals("Admin",plumbing.get("whatsappShare").get("role").asText());
+        assertEquals("919111111111",call("GET","/ops/tickets/"+plumbing.get("id").asText(),null,admin.token()).body().get("whatsappShare").get("to").asText());
+    }
     @Test void hourlyCapStopsFloods() throws Exception {
         var admin=register();
         alertsOn(admin,true);

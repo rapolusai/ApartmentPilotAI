@@ -32,6 +32,8 @@ import java.time.*;
         // Technician a flat member can call (residents only see one the Admin made visible to residents).
         var tech=alerts.callable(a,t);
         if(tech!=null)t.put("technician",tech);
+        var share=alerts.share(a,id);
+        if(share!=null)t.put("whatsappShare",share);
         var sent=alerts.history(a.tenantId(),id);
         if(a.staff()) {
             t.put("techAlerts",sent);
@@ -67,7 +69,8 @@ import java.time.*;
         alerts.queue(a,id,false);
         c.remember(a,"TICKET_CREATE",p,id);
         c.audit(a,"TICKET_CREATED",id,null,title);
-        return Map.of("id",id);
+        var share=alerts.share(a,id);
+        return share==null?Map.of("id",id):Map.of("id",id,"whatsappShare",share);
     }
     /** Staff "Send again": queues a fresh WhatsApp alert to the matching technicians. */
     @Transactional public Object alertAgain(Account a,UUID id) {

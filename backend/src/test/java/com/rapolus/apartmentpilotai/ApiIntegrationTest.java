@@ -110,7 +110,7 @@ class ApiIntegrationTest {
         assertTrue(oldDuesItem,"Home checklist reminds about old dues");
     }
     @Test void freshDatabaseMigratesThroughV13() {
-        assertEquals("18",db.one("select max(version::int)::text as v from flyway_schema_history where success").get("v"));
+        assertEquals("19",db.one("select max(version::int)::text as v from flyway_schema_history where success").get("v"));
     }
     @Test void staleTokenDoesNotBlockPublicRoutesButStillExpiresProtectedOnes() throws Exception {
         String stale="not-a-real-session-token";

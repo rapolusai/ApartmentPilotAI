@@ -58,6 +58,8 @@ import java.util.*;
             break;
             case "profile":profile();
             break;
+            case "my-flat":myFlat();
+            break;
             case "profile-edit":profileEdit();
             break;
             case "change-pin":pin();
@@ -318,6 +320,11 @@ import java.util.*;
         }
         );
     }
+    /** Opens WhatsApp (or the browser if it is missing) with the message typed; the user presses Send. */
+    private void openWhatsApp(JSONObject share) {
+        String url="https://wa.me/"+share.optString("to")+"?text="+Uri.encode(share.optString("text"));
+        safe(()->h.activity().startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url))));
+    }
     private void safe(Runnable fn) {
         try {
             fn.run();
@@ -500,11 +507,19 @@ import java.util.*;
         get("/me",r-> {
             JSONObject j=(JSONObject)r;
             details(j,"name","Name","apartmentName","Apartment","mobile","Mobile","role","Role");
+            if(h.isStaff())get("/ops/my-flat",mf-> {
+                JSONObject mine=(JSONObject)mf;
+                u.iconRow(u.card(b),"My flat",mine.isNull("flatLabel")?"Not set · I only manage the apartment":mine.optString("flatLabel")+" · Change",R.drawable.ic_home,()->go("my-flat"));
+            });
             u.button(b,"Edit profile",R.drawable.ic_user,true,()->go("profile-edit"));
             u.button(b,"Change PIN",R.drawable.ic_shield,false,()->go("change-pin"));
             u.button(b,"Delete my account",R.drawable.ic_close,false,()->go("delete-account"));
         }
         );
+    }
+    private void myFlat() {
+        title("My flat");
+        MyFlat.picker(h,b,"Save",false,()->go("profile"));
     }
     private void profileEdit() {
         title("Edit profile");
@@ -588,7 +603,10 @@ import java.util.*;
             Runnable display=()-> {
                 String term=search.getText().toString().trim().toLowerCase(Locale.ROOT),block=blocks[filter.getSelectedItemPosition()];
                 h.savePageDraft("flat-list",obj("search",search.getText().toString(),"block",block));
-                list.removeAllViews();GridLayout grid=new GridLayout(h.activity());grid.setColumnCount(3);list.addView(grid,new LinearLayout.LayoutParams(-1,-2));int count=0;
+                // Rows of three equal tiles. GridLayout with column weights measured wider than the screen on some
+                // phones and pushed the flat number and status off the right edge.
+                list.removeAllViews();LinearLayout row=null;int count=0;
+                String myFlat=h.client().account().isNull("flatId")?"":h.client().account().optString("flatId");
                 for(int i=0;i<arr.length();i++) {
                     JSONObject f=arr.optJSONObject(i);if(f==null)continue;
                     if(!block.equals("All")&&!block.equals(f.optString("block")))continue;
@@ -597,11 +615,18 @@ import java.util.*;
                     String state=!f.optBoolean("active")?"Inactive":f.isNull("memberId")?"Unassigned":f.optString("status").equals("PENDING")?"Pending approval":"Active";
                     JSONObject bill=billsByFlat.get(f.optString("id"));
                     if(f.optBoolean("active")&&bill!=null)state=bill.optBoolean("inReview")?"In review":new BigDecimal(bill.optString("paid","0")).compareTo(new BigDecimal(bill.optString("amount","0")))<0?"Unpaid":"Paid";
-                    LinearLayout holder=u.column();com.google.android.material.button.MaterialButton choice=u.button(holder,f.optString("label")+"\n"+state,0,false,()->go("flat",f.optString("id")));
+                    boolean mine=f.optString("id").equals(myFlat);
+                    if(mine)state="You · "+state;
+                    if(row==null||row.getChildCount()==3){row=u.row();list.addView(row,new LinearLayout.LayoutParams(-1,-2));}
+                    LinearLayout holder=u.column();com.google.android.material.button.MaterialButton choice=u.button(holder,f.optString("label")+"\n"+state,0,mine,()->go("flat",f.optString("id")));
                     choice.setAllCaps(false);choice.setTextSize(12);choice.setMaxLines(2);choice.setEllipsize(android.text.TextUtils.TruncateAt.END);choice.setPadding(u.dp(2),u.dp(2),u.dp(2),u.dp(2));
-                    choice.setContentDescription("Open flat "+f.optString("label"));holder.removeView(choice);
-                    GridLayout.LayoutParams p=new GridLayout.LayoutParams();p.width=0;p.height=u.dp(82);p.columnSpec=GridLayout.spec(GridLayout.UNDEFINED,1f);p.setMargins(u.dp(3),u.dp(3),u.dp(3),u.dp(3));grid.addView(choice,p);
+                    choice.setGravity(android.view.Gravity.CENTER);choice.setTextAlignment(android.view.View.TEXT_ALIGNMENT_CENTER);choice.setIcon(null);choice.setMinWidth(0);choice.setMinimumWidth(0);choice.setInsetTop(0);choice.setInsetBottom(0);
+                    choice.setAutoSizeTextTypeUniformWithConfiguration(8,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+                    choice.setContentDescription("Open flat "+f.optString("label")+", "+state);holder.removeView(choice);
+                    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,u.dp(82),1f);p.setMargins(u.dp(3),u.dp(3),u.dp(3),u.dp(3));row.addView(choice,p);
                 }
+                // Keep the last row's tiles the same width as full rows.
+                while(row!=null&&row.getChildCount()<3){android.view.View spacer=new android.view.View(h.activity());LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(0,u.dp(82),1f);sp.setMargins(u.dp(3),u.dp(3),u.dp(3),u.dp(3));row.addView(spacer,sp);}
                 if(count==0)u.empty(list,R.drawable.ic_building,arr.length()==0?"No flats configured":"No matching flats","Try another flat, resident or block.");
             };
             search.addTextChangedListener(new android.text.TextWatcher() {
@@ -1035,7 +1060,7 @@ import java.util.*;
         get("/ops/settings",r-> {
             JSONObject x=(JSONObject)r;
             u.note(b,"When someone reports an issue, the technician saved for that type (for example the lift technician for a Lift issue) gets a WhatsApp message with the apartment name, address, where the problem is, the problem, priority and the Admin's name and number. Residents' phone numbers are not sent.");
-            if(!x.optBoolean("whatsappReady"))u.note(b,"WhatsApp sending is not set up on the ApartmentCare server yet. You can turn this on now; messages start once it is set up.");
+            if(!x.optBoolean("whatsappReady"))u.note(b,"Automatic sending is not set up on the ApartmentCare server yet. Until then, when someone reports an issue, WhatsApp opens on their phone with the message ready, and they press Send.");
             Ui.Fields f=h.newFields();
             f.check("techAlerts","Send WhatsApp alerts to technicians automatically",x.optBoolean("techAlerts"));
             submit("Save",()->write("/ops/settings/alerts",obj("techAlerts",f.checked("techAlerts")),z->go("vendors")));
@@ -1189,7 +1214,13 @@ import java.util.*;
             } catch(JSONException e) {
                 throw new IllegalArgumentException(e);
             }
-            write("/ops/tickets",payload,r->go("ticket",((JSONObject)r).getString("id")));
+            write("/ops/tickets",payload,r-> {
+                JSONObject created=(JSONObject)r;
+                go("ticket",created.getString("id"));
+                // WhatsApp Business sending isn't set up: open WhatsApp with the message ready for the reporter to send.
+                JSONObject share=created.optJSONObject("whatsappShare");
+                if(share!=null)openWhatsApp(share);
+            });
         }
         );
         if(kind.equals("ISSUE"))get("/ops/tickets?kind=ISSUE",r-> {
@@ -1217,6 +1248,12 @@ import java.util.*;
                 String phone=tech.optString("phone");
                 com.google.android.material.button.MaterialButton call=u.button(b,"Call "+techLabel(tech.optString("type")).toLowerCase(Locale.ROOT)+" · "+tech.optString("name"),R.drawable.ic_phone,true,()->safe(()->h.activity().startActivity(new Intent(Intent.ACTION_DIAL,Uri.fromParts("tel",phone,null)))));
                 call.setMinHeight(u.dp(54));
+            }
+            JSONObject share=t.optJSONObject("whatsappShare");
+            if(share!=null) {
+                String who="Admin".equals(share.optString("role"))?"the Admin":share.optString("name");
+                com.google.android.material.button.MaterialButton wa=u.button(b,"Send to "+who+" on WhatsApp",R.drawable.ic_bell,false,()->openWhatsApp(share));
+                wa.setMinHeight(u.dp(50));
             }
             if(t.optBoolean("technicianAlerted"))u.note(b,"The technician has been alerted on WhatsApp.");
             JSONArray techAlerts=t.optJSONArray("techAlerts");
@@ -1492,7 +1529,7 @@ import java.util.*;
             if("ALTERNATIVE".equals(s)) {
                 u.kv(timing,"Proposed start",val(e,"offeredStart"));
                 u.kv(timing,"Proposed end",val(e,"offeredEnd"));
-                if(h.client().account().optString("id").equals(e.optString("createdBy")))u.button(b,"Accept alternative",R.drawable.ic_check,true,()->decision(e,"ACCEPT","I accept the offered spaces and times."));
+                if(h.isAdmin()||h.client().account().optString("id").equals(e.optString("createdBy")))u.button(b,h.isAdmin()&&!h.client().account().optString("id").equals(e.optString("createdBy"))?"Accept alternative for the family":"Accept alternative",R.drawable.ic_check,true,()->decision(e,"ACCEPT","I accept the offered spaces and times."));
             }
             if(h.isAdmin()&&"PENDING".equals(s)) {
                 u.button(b,"Approve booking",R.drawable.ic_check,true,()->decision(e,"APPROVE","Approved"));
@@ -2237,7 +2274,7 @@ import java.util.*;
         pick(f,"mode","Mode",new String[] {
             "CASH","UPI","BANK_TRANSFER","CHEQUE"
         }
-        ,"UPI");
+        ,"CASH");
         submit("Save received income",()->write("/ops/income",obj("title",f.get("title"),"amount",amount(f,"amount"),"receivedOn",f.get("receivedOn"),"mode",f.get("mode")),r->go("income")));
     }
     private void expense() {
@@ -2267,7 +2304,7 @@ import java.util.*;
             pick(f,"mode","Payment mode",new String[] {
                 "CASH","UPI","BANK_TRANSFER","CHEQUE"
             }
-            ,x.optString("mode","UPI"));
+            ,x.optString("mode","CASH"));
             f.field("notes","Notes",val(x,"notes"),TEXT);
             f.check("paid","Payment completed",false);
             f.check("visibleToResidents","Visible to residents",x.optBoolean("public",true));
@@ -3048,7 +3085,7 @@ import java.util.*;
         pick(f,"mode","Payment mode",new String[] {
             "CASH","UPI","BANK_TRANSFER","CHEQUE"
         }
-        ,"UPI");
+        ,"CASH");
         f.field("notes","Notes · optional","",TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         f.check("paid","Payment completed",false);
         f.check("visibleToResidents","Visible to residents when paid",true);

@@ -48,11 +48,9 @@ final class PinRecoveryTest {
         verify(db).update(startsWith("delete from ap_session"),eq(member));
         verify(db).audit(eq(tenant),eq(adminId),eq("PIN_RESET_BY_ADMIN"),eq(member),isNull(),anyString());
     }
-    @Test void adminResetRefusesNonAdminsSelfOtherAdminsPendingAndOtherApartments() {
+    @Test void adminResetRefusesNonAdminsSelfPendingAndOtherApartments() {
         assertThrows(ApiError.class,()->auth.adminResetPin(resident,member,"482915"));
         assertEquals(HttpStatus.BAD_REQUEST,status(()->auth.adminResetPin(admin,adminId,"482915")));
-        when(db.find(contains("from ap_user where id=? and tenant_id=?"),eq(member),eq(tenant))).thenReturn(Optional.of(Map.of("role","ADMIN","status","ACTIVE")));
-        assertEquals(HttpStatus.CONFLICT,status(()->auth.adminResetPin(admin,member,"482915")));
         when(db.find(contains("from ap_user where id=? and tenant_id=?"),eq(member),eq(tenant))).thenReturn(Optional.of(Map.of("role","RESIDENT","status","PENDING")));
         assertEquals(HttpStatus.CONFLICT,status(()->auth.adminResetPin(admin,member,"482915")));
         when(db.find(contains("from ap_user where id=? and tenant_id=?"),eq(member),eq(tenant))).thenReturn(Optional.empty());

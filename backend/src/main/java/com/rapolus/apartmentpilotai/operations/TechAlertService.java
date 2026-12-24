@@ -161,6 +161,43 @@ import org.springframework.transaction.annotation.Transactional;
         String priority=switch(String.valueOf(row.get("priority"))) {case "URGENT"->"Urgent";case "HIGH"->"High";default->"Normal";};
         return List.of(clean(row.get("category"),40),clean(row.get("apartment"),80),clean(where,80),clean(problem,300),priority,clean(address,200),clean(contact,100));
     }
+    /**
+     * A ready-to-send WhatsApp message the reporter (or staff) sends from their own phone (wa.me link), used while the
+     * WhatsApp Business API is not set up. Null when the Admin switch is off, the issue is closed or nobody matches.
+     * Residents only get a technician marked "Visible to residents"; otherwise the message goes to the Admin.
+     */
+    public Map<String,Object> share(Account a,UUID ticketId) {
+        var settings=db.find("select tech_alerts from ap_settings where tenant_id=?",a.tenantId());
+        if(settings.isEmpty()||!Boolean.TRUE.equals(settings.get().get("techAlerts")))return null;
+        var row=db.find("select t.kind,t.category,t.title,t.description,t.priority,t.scope,t.status,t.vendor_id,f.label as flat_label,f.block,n.name as apartment,n.address,n.city,n.pincode,"
+                +"r.name as reporter,(select u.name from ap_user u where u.tenant_id=t.tenant_id and u.role='ADMIN' and u.status='ACTIVE' order by u.created_at limit 1) as admin_name,"
+                +"(select u.mobile from ap_user u where u.tenant_id=t.tenant_id and u.role='ADMIN' and u.status='ACTIVE' order by u.created_at limit 1) as admin_mobile "
+                +"from ap_ticket t join ap_tenant n on n.id=t.tenant_id join ap_user r on r.tenant_id=t.tenant_id and r.id=t.created_by left join ap_flat f on f.tenant_id=t.tenant_id and f.id=t.flat_id where t.tenant_id=? and t.id=?",a.tenantId(),ticketId);
+        if(row.isEmpty()||Set.of("RESOLVED","CLOSED").contains(String.valueOf(row.get().get("status"))))return null;
+        var t=row.get();
+        List<Map<String,Object>> candidates=new ArrayList<>();
+        if(t.get("vendorId")!=null)db.find("select id,name,category,phone,public from ap_contact where tenant_id=? and id=? and active=true and phone<>''",a.tenantId(),t.get("vendorId")).ifPresent(candidates::add);
+        candidates.addAll(technicians(a.tenantId(),String.valueOf(t.get("category")),true));
+        String to=null,name=null,role=null;
+        for(var v:candidates) {
+            String n=whatsappNumber(String.valueOf(v.get("phone")));
+            if(n==null)continue;
+            if(!a.staff()&&!Boolean.TRUE.equals(v.get("public"))) {
+                // Hidden technician: a resident's message goes to the Admin, who can pass it on.
+                String admin=whatsappNumber(String.valueOf(t.get("adminMobile")));
+                if(admin==null)continue;
+                to=admin;name=String.valueOf(t.get("adminName"));role="Admin";
+                break;
+            }
+            to=n;name=String.valueOf(v.get("name"));role=category(String.valueOf(v.get("category")));
+            break;
+        }
+        if(to==null)return null;
+        var p=params(t);
+        String text="New "+p.get(0)+" issue at "+p.get(1)+"\nWhere: "+p.get(2)+"\nProblem: "+p.get(3)+"\nPriority: "+p.get(4)+"\nAddress: "+p.get(5)
+                +"\nReported by: "+clean(t.get("reporter"),80)+"\nApartment contact: "+p.get(6)+"\nSent from ApartmentCare";
+        return Map.of("to",to,"name",name,"role",role,"text",text);
+    }
     /** Sends queued alerts. Called by the background job; one failing message never stops the others. */
     public int sendPending() {
         if(!whatsapp.ready())return 0;
