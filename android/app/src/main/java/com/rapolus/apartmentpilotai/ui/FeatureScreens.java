@@ -28,6 +28,14 @@ import java.util.*;
     private static final String[] CATEGORIES= {
         "Water","Power","Lift","Plumbing","Cleaning","Security","Parking","Generator","CCTV","Gate / intercom","Pest control","Civil / leaks","Internet","Other"
     };
+    /** Vendor (technician) types shown in the dropdown. Each saves the matching issue category above. */
+    private static final String[] TECH_LABELS= {
+        "Water supply / motor","Electrician (power)","Lift technician","Plumber","Housekeeping / cleaning","Security agency","Parking","Generator technician","CCTV technician","Gate / intercom technician","Pest control","Civil / leak repair","Internet / cable","Other"
+    };
+    private static String techLabel(String category) {
+        for(int i=0;i<CATEGORIES.length;i++)if(CATEGORIES[i].equalsIgnoreCase(category))return TECH_LABELS[i];
+        return category;
+    }
     public FeatureScreens(FeatureHost host) {
         h=host;
         u=h.components();
@@ -101,6 +109,8 @@ import java.util.*;
             case "contact":contact("CONTACT");
             break;
             case "vendor-form":contactForm("VENDOR");
+            break;
+            case "technician-alert-settings":technicianAlertSettings();
             break;
             case "contact-form":contactForm("CONTACT");
             break;
@@ -979,12 +989,23 @@ import java.util.*;
         title(kind.equals("VENDOR")?"Vendors":"Contacts");
         String route=kind.equals("VENDOR")?"vendor":"contact";
         if(h.isStaff())u.button(b,"Add "+route,R.drawable.ic_plus,true,()->go(route+"-form"));
+        // One request at a time: the host ignores a GET started while another is still loading.
+        if(kind.equals("VENDOR")&&h.isAdmin())get("/ops/settings",s-> {
+            boolean on=((JSONObject)s).optBoolean("techAlerts");
+            LinearLayout alerts=card();
+            row(alerts,"WhatsApp alerts to technicians",on?"On · new issues alert the matching technician":"Off · tap to turn on",R.drawable.ic_bell,"technician-alert-settings");
+            contactList(kind,route);
+        });
+        else contactList(kind,route);
+    }
+    private void contactList(String kind,String route) {
         get("/ops/contacts?kind="+kind,r-> {
             JSONArray arr=(JSONArray)r;
-            if(arr.length()==0)u.empty(b,R.drawable.ic_phone,"No contacts yet","Add verified apartment contacts.");
+            if(arr.length()==0)u.empty(b,R.drawable.ic_phone,kind.equals("VENDOR")?"No technicians yet":"No contacts yet",kind.equals("VENDOR")?"Add your lift, electrical, plumbing and other technicians.":"Add verified apartment contacts.");
             for(int i=0; i<arr.length(); i++) {
                 JSONObject c=arr.getJSONObject(i);
-                row(card(),c.optString("name"),c.optString("category"),R.drawable.ic_user,route,c.optString("id"));
+                String subtitle=kind.equals("VENDOR")?techLabel(c.optString("issueCategory",c.optString("category")))+(c.optBoolean("active",true)?"":" · inactive"):c.optString("category");
+                row(card(),c.optString("name"),subtitle,R.drawable.ic_user,route,c.optString("id"));
             }
         }
         );
@@ -993,12 +1014,32 @@ import java.util.*;
         title(kind.equals("VENDOR")?"Vendor":"Contact");
         get("/ops/contacts?kind="+kind,r-> {
             JSONObject c=find((JSONArray)r,id);
-            details(c,"name","Name","category","Service","phone","Phone","amcEnd","AMC ends","notes","Notes");
+            if(kind.equals("VENDOR"))try {
+                c.put("techType",techLabel(c.optString("issueCategory",c.optString("category"))));
+                c.put("alerts",c.optBoolean("whatsappAlerts",true)?"On":"Off");
+            } catch(JSONException e) {
+                throw new IllegalArgumentException(e);
+            }
+            if(kind.equals("VENDOR"))details(c,"name","Name","techType","Technician type","phone","Phone","alerts","WhatsApp issue alerts","amcEnd","AMC ends","notes","Notes");
+            else details(c,"name","Name","category","Service","phone","Phone","amcEnd","AMC ends","notes","Notes");
             String phone=val(c,"phone");
             if(!phone.trim().isEmpty())u.button(b,"Call",R.drawable.ic_phone,true,()->safe(()->h.activity().startActivity(new Intent(Intent.ACTION_DIAL,Uri.fromParts("tel",phone,null)))));
             if(h.isStaff())u.button(b,"Edit",R.drawable.ic_user,false,()->go(kind.equals("VENDOR")?"vendor-form":"contact-form",id));
         }
         );
+    }
+    /** Admin on/off switch for automatic WhatsApp messages to the matching technician when an issue is raised. */
+    private void technicianAlertSettings() {
+        title("WhatsApp alerts to technicians");
+        if(!h.isAdmin()) {u.empty(b,R.drawable.ic_shield,"Admin access only","Your apartment admin manages this setting.");return;}
+        get("/ops/settings",r-> {
+            JSONObject x=(JSONObject)r;
+            u.note(b,"When someone reports an issue, the technician saved for that type (for example the lift technician for a Lift issue) gets a WhatsApp message with the apartment name, address, where the problem is, the problem, priority and the Admin's name and number. Residents' phone numbers are not sent.");
+            if(!x.optBoolean("whatsappReady"))u.note(b,"WhatsApp sending is not set up on the ApartmentCare server yet. You can turn this on now; messages start once it is set up.");
+            Ui.Fields f=h.newFields();
+            f.check("techAlerts","Send WhatsApp alerts to technicians automatically",x.optBoolean("techAlerts"));
+            submit("Save",()->write("/ops/settings/alerts",obj("techAlerts",f.checked("techAlerts")),z->go("vendors")));
+        });
     }
     private void contactForm(String kind) {
         title(kind.equals("VENDOR")?"Vendor details":"Contact details");
@@ -1006,12 +1047,19 @@ import java.util.*;
             JSONObject j=find((JSONArray)r,id);
             Ui.Fields f=h.newFields();
             f.field("name","Name",val(j,"name"),TEXT);
-            f.field("category","Service / role",j.optString("category","Other"),TEXT);
-            f.field("phone","Phone",val(j,"phone"),InputType.TYPE_CLASS_PHONE);
+            if(kind.equals("VENDOR")) {
+                f.select("category","Technician type",TECH_LABELS,CATEGORIES);
+                f.restore(obj("category",j.optString("issueCategory","Lift")));
+            } else f.field("category","Service / role",j.optString("category","Other"),TEXT);
+            f.field("phone",kind.equals("VENDOR")?"Mobile (WhatsApp)":"Phone",val(j,"phone"),InputType.TYPE_CLASS_PHONE);
             f.field("notes","Notes",val(j,"notes"),TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
             f.field("amcEnd","AMC expiry · optional YYYY-MM-DD",val(j,"amcEnd"),TEXT);
             f.check("public","Visible to residents",j.optBoolean("public",true));
             f.check("active","Active",j.optBoolean("active",true));
+            if(kind.equals("VENDOR")) {
+                f.check("whatsappAlerts","Send new issues of this type to this technician on WhatsApp",j.optBoolean("whatsappAlerts",true));
+                u.note(b,"Only turn this on if the technician agreed to get WhatsApp messages. The Admin turns alerts on for the whole apartment under Vendors.");
+            }
             submit("Save",()-> {
                 JSONObject body=f.values();
                 try {
@@ -1164,6 +1212,27 @@ import java.util.*;
         get("/ops/tickets/"+id,r-> {
             JSONObject t=(JSONObject)r;
             u.hero(b,friendly(t.optString("status")),t.optString("title"),t.optString("category")+" · "+t.optString("scope"));
+            JSONObject tech=t.optJSONObject("technician");
+            if(tech!=null&&!tech.optString("phone").trim().isEmpty()) {
+                String phone=tech.optString("phone");
+                com.google.android.material.button.MaterialButton call=u.button(b,"Call "+techLabel(tech.optString("type")).toLowerCase(Locale.ROOT)+" · "+tech.optString("name"),R.drawable.ic_phone,true,()->safe(()->h.activity().startActivity(new Intent(Intent.ACTION_DIAL,Uri.fromParts("tel",phone,null)))));
+                call.setMinHeight(u.dp(54));
+            }
+            if(t.optBoolean("technicianAlerted"))u.note(b,"The technician has been alerted on WhatsApp.");
+            JSONArray techAlerts=t.optJSONArray("techAlerts");
+            if(h.isStaff()&&techAlerts!=null) {
+                LinearLayout w=card();
+                if(techAlerts.length()==0)u.kv(w,"WhatsApp alert",t.optBoolean("techAlertsReady")?"Not sent":"WhatsApp not set up yet");
+                for(int i=0;i<techAlerts.length();i++) {
+                    JSONObject x=techAlerts.getJSONObject(i);
+                    String st=x.optString("status");
+                    String when=local(val(x,st.equals("SENT")?"sentAt":"createdAt")).replace("T"," ");
+                    if(when.length()>16)when=when.substring(0,16);
+                    u.kv(w,"WhatsApp · "+x.optString("name"),st.equals("SENT")?"Sent "+when:st.equals("PENDING")?"Sending…":"Not sent");
+                    if(st.equals("FAILED")&&!val(x,"error").isEmpty())u.note(w,val(x,"error"));
+                }
+                if(!java.util.Arrays.asList("RESOLVED","CLOSED").contains(t.optString("status")))u.button(w,"Send WhatsApp again",R.drawable.ic_bell,false,()->write("/ops/tickets/"+id+"/alert",obj(),x->h.refreshPage()));
+            }
             LinearLayout c=card();
             c.addView(u.text(t.optString("description"),14,false,R.color.ap_sub));
             u.kv(c,"Priority",friendly(t.optString("priority")));

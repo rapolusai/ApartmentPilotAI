@@ -63,5 +63,14 @@ app:
     product-id: ${APP_PLAY_PRODUCT_ID:apartmentcare_monthly}
     service-account-file: ${APP_PLAY_SERVICE_ACCOUNT_FILE:}
     notification-secret: ${APP_PLAY_NOTIFICATION_SECRET:}
+  # WhatsApp alerts to technicians (WhatsApp Business Cloud API, direct with Meta). Off until the Meta business
+  # number and the approved template exist. The token is a secret: environment / SSM only, never in git.
+  whatsapp:
+    enabled: ${APP_WHATSAPP_ENABLED:false}
+    token: ${APP_WHATSAPP_TOKEN:}
+    phone-number-id: ${APP_WHATSAPP_PHONE_NUMBER_ID:}
+    template: ${APP_WHATSAPP_TEMPLATE:apartmentcare_issue_alert}
+    language: ${APP_WHATSAPP_TEMPLATE_LANGUAGE:en}
+    api-version: ${APP_WHATSAPP_API_VERSION:v23.0}
   # Guided setup lock (HTTP 428 until required steps are done). Set APP_SETUP_ENFORCED=false to switch it off at once.
   setup-enforced: ${APP_SETUP_ENFORCED:true}

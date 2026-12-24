@@ -11,18 +11,22 @@ import java.math.*;
 @Service public class AccountingService {
     private final Db db;
     private final Commands c;
-    public AccountingService(Db db,Commands c) {
+    private final TechAlertService alerts;
+    public AccountingService(Db db,Commands c,TechAlertService alerts) {
         this.db=db;
         this.c=c;
+        this.alerts=alerts;
     }
     public Map<String,Object> settings(Account a) {
-        var s=c.settings(a);
+        var s=new LinkedHashMap<>(c.settings(a));
+        s.put("whatsappReady",alerts.ready());
         if(!a.staff())return Map.of("payee",s.get("payee"),"upi",s.get("upi"),"bank",s.get("bank"),"account",s.get("account"),"ifsc",s.get("ifsc"),"bookingRules",s.get("bookingRules"),"expensesVisible",s.get("expensesVisible"),"proofRequired",s.get("proofRequired"));
         return s;
     }
     /** Update one focused form without overwriting unrelated settings, including concurrent saves. */
     @Transactional public Object saveSettingsSection(Account a,String section,Map<String,Object> changes) {
         a.requireStaff();
+        if(section.equals("alerts"))return saveAlerts(a,changes);
         Set<String> allowed=switch(section) {
             case "payment" -> Set.of("payee","upi","bank","account","ifsc");
             case "billing" -> Set.of("billVacant","lateEnabled","lateFee","graceDays");
@@ -47,6 +51,17 @@ import java.math.*;
         Object result=saveSettings(a,merged,label+" updated"+(changed.isEmpty()?" (no changes)":": "+String.join(", ",changed)));
         if(changes.containsKey("requestKey"))c.remember(a,operation,changes,a.tenantId());
         return result;
+    }
+    /** Admin switch for WhatsApp alerts to technicians. Kept apart from saveSettings so older clients never reset it. */
+    private Object saveAlerts(Account a,Map<String,Object> changes) {
+        a.requireAdmin();
+        if(!changes.containsKey("techAlerts"))throw new IllegalArgumentException("Choose whether to send WhatsApp alerts.");
+        db.lockTenant(a.tenantId());
+        c.settings(a);
+        boolean on=V.bool(changes,"techAlerts",false);
+        db.update("update ap_settings set tech_alerts=? where tenant_id=?",on,a.tenantId());
+        c.audit(a,"SETTINGS_UPDATED",a.tenantId(),null,"WhatsApp alerts to technicians "+(on?"on":"off"));
+        return Map.of("ok",true);
     }
     @Transactional public Object saveSettings(Account a,Map<String,Object> p) {
         return saveSettings(a,p,"Financial, notification and booking controls updated");
