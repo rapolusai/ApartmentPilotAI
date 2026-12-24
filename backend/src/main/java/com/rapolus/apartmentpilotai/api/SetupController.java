@@ -15,6 +15,9 @@ import org.springframework.web.bind.annotation.*;
     @PostMapping("/steps/{key}/complete") Object complete(@AuthenticationPrincipal Account a,@PathVariable String key) {
         return setup.complete(a,key);
     }
+    @PostMapping("/later/{key}") Object later(@AuthenticationPrincipal Account a,@PathVariable String key) {
+        return setup.later(a,key);
+    }
     @PostMapping("/tips/{key}/seen") Object tip(@AuthenticationPrincipal Account a,@PathVariable String key) {
         return setup.tipSeen(a,key);
     }

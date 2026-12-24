@@ -55,6 +55,6 @@ import org.json.JSONObject;
         }
     }
     void clear() {
-        context.getSharedPreferences(storage,0).edit().clear().apply();
+        context.getSharedPreferences(storage,0).edit().clear().commit();
     }
 }

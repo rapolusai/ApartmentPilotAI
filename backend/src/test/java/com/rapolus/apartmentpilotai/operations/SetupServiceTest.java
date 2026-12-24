@@ -44,6 +44,12 @@ class SetupServiceTest {
         assertThrows(ApiError.class,()->service.complete(admin,"payment"));
         verify(db,never()).update(contains("insert into ap_setup_step"),any(),any(),any());
     }
+    @Test void onlyKnownLaterItemsAreAccepted() {
+        var admin=new Account(UUID.randomUUID(),tenant,null,"QA","ADMIN");
+        assertThrows(IllegalArgumentException.class,()->service.later(admin,"anything"));
+        var resident=new Account(UUID.randomUUID(),tenant,UUID.randomUUID(),"QA","RESIDENT");
+        assertThrows(RuntimeException.class,()->service.later(resident,"old_dues"));
+    }
     @Test void unknownStepIsRefused() {
         var resident=new Account(UUID.randomUUID(),tenant,UUID.randomUUID(),"QA","RESIDENT");
         assertThrows(IllegalArgumentException.class,()->service.complete(resident,"invite"));

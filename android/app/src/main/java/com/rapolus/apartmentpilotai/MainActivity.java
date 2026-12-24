@@ -1017,15 +1017,15 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
         fields.field("otherCity","City name · if you chose Other","",TEXT);
         fields.field("address","Address","",TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         fields.field("pinCode","PIN code","",NUMBER);
-        fields.field("flats","Number of flats · 5–200","10",NUMBER);
-        fields.limit("apartmentName",80);fields.limit("otherCity",80);fields.limit("address",300);fields.limit("pinCode",6);fields.limit("flats",3);
-        ui.note(content,"Next, a short guided setup builds your real flat numbers in a few taps.");
+        fields.limit("apartmentName",80);fields.limit("otherCity",80);fields.limit("address",300);fields.limit("pinCode",6);
+        ui.note(content,"Next, two short screens: your blocks and flats, then the monthly maintenance.");
         ui.button(content,"Create apartment",R.drawable.ic_building,true,()->safe(()-> {
-            String validation=RegistrationPolicy.apartment(fields.get("apartmentName"),fields.get("address"),fields.get("pinCode"),fields.get("flats"));
-            if(!validation.isEmpty()) {showError(validation);return;}
             String city=fields.get("city").equals("Other")?fields.get("otherCity").trim():fields.get("city");
             if(city.isEmpty()) {showError("Enter the city name.");return;}
-            JSONObject body=json("name",signupDraft.optString("name"),"mobile",signupDraft.optString("mobile"),"pin",signupDraft.optString("pin"),"apartmentName",fields.get("apartmentName"),"city",city,"flats",Integer.parseInt(fields.get("flats")),"address",fields.get("address"),"pinCode",fields.get("pinCode"));
+            String validation=RegistrationPolicy.apartmentDetails(fields.get("apartmentName"),city,fields.get("address"),fields.get("pinCode"));
+            if(!validation.isEmpty()) {showError(validation);return;}
+            // No flat count: the first setup screen builds the real blocks and flat numbers.
+            JSONObject body=json("name",signupDraft.optString("name"),"mobile",signupDraft.optString("mobile"),"pin",signupDraft.optString("pin"),"apartmentName",fields.get("apartmentName"),"city",city,"address",fields.get("address").trim(),"pinCode",fields.get("pinCode").trim());
             if(!signupDraft.optString("verificationToken").isEmpty())put(body,"verificationToken",signupDraft.optString("verificationToken"));
             request("GET","/status",null,statusResult-> {
                 JSONObject status=(JSONObject)statusResult;
@@ -1209,6 +1209,14 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
         final int version=generation;
         api.call("GET","/setup",null,(result,error)-> {
             if(isFinishing()||isDestroyed()||version!=generation||!page.equals("home"))return;
+            // The server ended this sign-in (expired, signed out elsewhere or account removed): ask to sign in again.
+            if(!api.signedIn()) {
+                history.clear();
+                page="session-expired";
+                id="";
+                render();
+                return;
+            }
             if(error==null&&result instanceof JSONObject) {
                 JSONObject state=(JSONObject)result;
                 if(!state.optBoolean("requiredComplete",true)) {

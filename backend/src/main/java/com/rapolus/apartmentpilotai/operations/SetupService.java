@@ -126,6 +126,9 @@ import java.util.*;
         out.add(item("treasurer","Choose a Treasurer","The Treasurer checks payments and records expenses",db.count("select count(*) from ap_user where tenant_id=? and status='ACTIVE' and role='TREASURER'",t)>0,"roles","","Tap a member, then change their role to Treasurer."));
         out.add(item("second_admin","Add a second Admin","The person who records a payment can never approve it",db.count("select count(*) from ap_user where tenant_id=? and status='ACTIVE' and role='ADMIN'",t)>1,"roles","","Tap a trusted member, then change their role to Admin."));
         out.add(item("welcome","Post a welcome notice","Tell everyone the apartment now uses ApartmentCare",db.count("select count(*) from ap_notice where tenant_id=? and status='PUBLISHED'",t)>0,"notices","Create notice","Tap here to write your first notice."));
+        // Only when the Admin said at setup that some flats owe money from before.
+        if(db.count("select count(*) from ap_setup_step where tenant_id=? and user_id is null and step_key='later:old_dues'",t)>0)
+            out.add(item("old_dues","Add old dues","Money flats owed before you started using the app",db.count("select count(*) from ap_bill where tenant_id=? and kind='OPENING_DUE'",t)>0,"opening-dues","",""));
         out.add(item("subscription","Check your subscription","See your plan and the referral offer",db.count("select count(*) from ap_subscription where tenant_id=?",t)>0,"subscription","",""));
         return out;
     }
@@ -194,6 +197,14 @@ import java.util.*;
     }
     private static boolean blank(Object o) {
         return o==null||o.toString().isBlank();
+    }
+    /** Things the Admin chose to do after setup (shown on the Home checklist). Never blocks anything. */
+    static final Set<String> LATER=Set.of("old_dues");
+    @Transactional public Map<String,Object> later(Account a,String key) {
+        a.requireAdmin();
+        if(!LATER.contains(key))throw new IllegalArgumentException("Unknown item.");
+        db.update("insert into ap_setup_step(tenant_id,user_id,step_key,completed_by) values(?,null,?,?) on conflict do nothing",a.tenantId(),"later:"+key,a.id());
+        return state(a);
     }
     @Transactional public Map<String,Object> tipSeen(Account a,String tip) {
         if(!tip.matches("[a-z0-9_-]{1,30}"))throw new IllegalArgumentException("Unknown tip.");
