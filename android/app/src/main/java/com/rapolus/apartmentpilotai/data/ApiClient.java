@@ -60,7 +60,8 @@ import org.json.*;
         return !token.isEmpty()&&account!=null;
     }
     public JSONObject account() {
-        return account;
+        // Never null: a screen finishing after the server ended the sign-in reads empty values instead of crashing.
+        return account==null?new JSONObject():account;
     }
     public void updateAccount(JSONObject data) {
         account=data;
