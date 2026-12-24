@@ -1299,7 +1299,7 @@ public final class SetupScreens {
     }
     private void treasurerRules() {
         String[][] rules= {
-            {"Two people handle money","You can never approve a payment you recorded yourself. Another Admin or Treasurer approves it."},
+            {"Share the money work","Any Admin or Treasurer can approve payments, including ones they recorded. Those receipts say Self-approved."},
             {"Always check the statement","Before approving, match the amount and reference with the bank or UPI statement."},
             {"Never delete, always correct","Mistakes are fixed with a reversal and a reason, so the books stay honest."}
         };

@@ -12,6 +12,9 @@ final class MyFlat {
     private MyFlat() {
     }
     static void picker(FeatureHost h,LinearLayout parent,String saveLabel,Runnable done) {
+        picker(h,parent,saveLabel,true,done);
+    }
+    static void picker(FeatureHost h,LinearLayout parent,String saveLabel,boolean inSetup,Runnable done) {
         Ui u=h.components();
         h.requestApi("GET","/ops/my-flat",null,r-> {
             JSONObject state=(JSONObject)r;
@@ -32,7 +35,7 @@ final class MyFlat {
             LinearLayout c=u.card(parent);
             c.addView(u.text("Do you live in this apartment?",16,true,R.color.ap_ink));
             u.gap(c,4);
-            c.addView(u.text("Pick your flat to see and pay your own maintenance here. You can change this later in My profile.",12,false,R.color.ap_sub));
+            c.addView(u.text(inSetup?"Pick your flat to see and pay your own maintenance here. You can change this later in My profile.":"Pick your flat to see and pay your own maintenance on Home.",12,false,R.color.ap_sub));
             u.gap(c,10);
             RadioGroup group=new RadioGroup(u.c);
             RadioButton yes=new RadioButton(u.c),no=new RadioButton(u.c);

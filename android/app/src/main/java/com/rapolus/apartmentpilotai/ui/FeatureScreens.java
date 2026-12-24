@@ -519,7 +519,7 @@ import java.util.*;
     }
     private void myFlat() {
         title("My flat");
-        MyFlat.picker(h,b,"Save",()->go("profile"));
+        MyFlat.picker(h,b,"Save",false,()->go("profile"));
     }
     private void profileEdit() {
         title("Edit profile");
@@ -621,6 +621,7 @@ import java.util.*;
                     LinearLayout holder=u.column();com.google.android.material.button.MaterialButton choice=u.button(holder,f.optString("label")+"\n"+state,0,mine,()->go("flat",f.optString("id")));
                     choice.setAllCaps(false);choice.setTextSize(12);choice.setMaxLines(2);choice.setEllipsize(android.text.TextUtils.TruncateAt.END);choice.setPadding(u.dp(2),u.dp(2),u.dp(2),u.dp(2));
                     choice.setGravity(android.view.Gravity.CENTER);choice.setTextAlignment(android.view.View.TEXT_ALIGNMENT_CENTER);choice.setIcon(null);choice.setMinWidth(0);choice.setMinimumWidth(0);choice.setInsetTop(0);choice.setInsetBottom(0);
+                    choice.setAutoSizeTextTypeUniformWithConfiguration(8,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);
                     choice.setContentDescription("Open flat "+f.optString("label")+", "+state);holder.removeView(choice);
                     LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,u.dp(82),1f);p.setMargins(u.dp(3),u.dp(3),u.dp(3),u.dp(3));row.addView(choice,p);
                 }
