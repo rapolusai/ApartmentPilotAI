@@ -56,14 +56,15 @@ import org.springframework.transaction.annotation.Transactional;
     public boolean phoneVerificationEnabled() {
         return phone.enabled();
     }
-    /** Admin resets a resident's or treasurer's forgotten PIN; that person is signed out everywhere. */
+    /** Admin resets any other member's forgotten PIN (resident, Treasurer or another Admin); that person is signed
+     * out everywhere and told in the app. The Admin's own PIN changes only through Change PIN. */
     @Transactional public void adminResetPin(Account a,UUID id,String pin) {
         a.requireAdmin();
         if(id.equals(a.id()))throw new ApiError(HttpStatus.BAD_REQUEST,"Use Change PIN in More to change your own PIN.");
         PinPolicy.requireNew(pin);
         var target=db.find("select role,status from ap_user where id=? and tenant_id=? and deleted_at is null",id,a.tenantId()).orElseThrow(ApiError::missing);
-        if(!"ACTIVE".equals(target.get("status"))||!List.of("RESIDENT","TREASURER").contains(target.get("role")))
-            throw ApiError.conflict("Only an active resident's or treasurer's PIN can be reset here.");
+        if(!"ACTIVE".equals(target.get("status")))
+            throw ApiError.conflict("Only an active member's PIN can be reset here.");
         db.update("update ap_user set pin_hash=? where id=? and tenant_id=?",encoder.encode(pin),id,a.tenantId());
         db.update("delete from ap_session where user_id=?",id);
         db.audit(a.tenantId(),a.id(),"PIN_RESET_BY_ADMIN",id,null,"PIN reset");

@@ -72,6 +72,12 @@ import java.util.*;
     @PostMapping("/members/{id}/end-access") Object end(@AuthenticationPrincipal Account a,@PathVariable UUID id,@RequestBody Map<String,Object> p) {
         return community.endAccess(a,id,p);
     }
+    @GetMapping("/my-flat") Object myFlat(@AuthenticationPrincipal Account a) {
+        return community.myFlat(a);
+    }
+    @PostMapping("/my-flat") Object myFlat(@AuthenticationPrincipal Account a,@RequestBody Map<String,Object> p) {
+        return community.setMyFlat(a,p);
+    }
     @PostMapping("/profile") Object profile(@AuthenticationPrincipal Account a,@RequestBody Map<String,Object> p) {
         return community.profile(a,p);
     }

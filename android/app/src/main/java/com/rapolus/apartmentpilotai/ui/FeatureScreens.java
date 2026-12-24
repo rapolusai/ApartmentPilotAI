@@ -58,6 +58,8 @@ import java.util.*;
             break;
             case "profile":profile();
             break;
+            case "my-flat":myFlat();
+            break;
             case "profile-edit":profileEdit();
             break;
             case "change-pin":pin();
@@ -505,11 +507,19 @@ import java.util.*;
         get("/me",r-> {
             JSONObject j=(JSONObject)r;
             details(j,"name","Name","apartmentName","Apartment","mobile","Mobile","role","Role");
+            if(h.isStaff())get("/ops/my-flat",mf-> {
+                JSONObject mine=(JSONObject)mf;
+                u.iconRow(u.card(b),"My flat",mine.isNull("flatLabel")?"Not set · I only manage the apartment":mine.optString("flatLabel")+" · Change",R.drawable.ic_home,()->go("my-flat"));
+            });
             u.button(b,"Edit profile",R.drawable.ic_user,true,()->go("profile-edit"));
             u.button(b,"Change PIN",R.drawable.ic_shield,false,()->go("change-pin"));
             u.button(b,"Delete my account",R.drawable.ic_close,false,()->go("delete-account"));
         }
         );
+    }
+    private void myFlat() {
+        title("My flat");
+        MyFlat.picker(h,b,"Save",()->go("profile"));
     }
     private void profileEdit() {
         title("Edit profile");
@@ -593,7 +603,10 @@ import java.util.*;
             Runnable display=()-> {
                 String term=search.getText().toString().trim().toLowerCase(Locale.ROOT),block=blocks[filter.getSelectedItemPosition()];
                 h.savePageDraft("flat-list",obj("search",search.getText().toString(),"block",block));
-                list.removeAllViews();GridLayout grid=new GridLayout(h.activity());grid.setColumnCount(3);list.addView(grid,new LinearLayout.LayoutParams(-1,-2));int count=0;
+                // Rows of three equal tiles. GridLayout with column weights measured wider than the screen on some
+                // phones and pushed the flat number and status off the right edge.
+                list.removeAllViews();LinearLayout row=null;int count=0;
+                String myFlat=h.client().account().isNull("flatId")?"":h.client().account().optString("flatId");
                 for(int i=0;i<arr.length();i++) {
                     JSONObject f=arr.optJSONObject(i);if(f==null)continue;
                     if(!block.equals("All")&&!block.equals(f.optString("block")))continue;
@@ -602,11 +615,17 @@ import java.util.*;
                     String state=!f.optBoolean("active")?"Inactive":f.isNull("memberId")?"Unassigned":f.optString("status").equals("PENDING")?"Pending approval":"Active";
                     JSONObject bill=billsByFlat.get(f.optString("id"));
                     if(f.optBoolean("active")&&bill!=null)state=bill.optBoolean("inReview")?"In review":new BigDecimal(bill.optString("paid","0")).compareTo(new BigDecimal(bill.optString("amount","0")))<0?"Unpaid":"Paid";
-                    LinearLayout holder=u.column();com.google.android.material.button.MaterialButton choice=u.button(holder,f.optString("label")+"\n"+state,0,false,()->go("flat",f.optString("id")));
+                    boolean mine=f.optString("id").equals(myFlat);
+                    if(mine)state="You · "+state;
+                    if(row==null||row.getChildCount()==3){row=u.row();list.addView(row,new LinearLayout.LayoutParams(-1,-2));}
+                    LinearLayout holder=u.column();com.google.android.material.button.MaterialButton choice=u.button(holder,f.optString("label")+"\n"+state,0,mine,()->go("flat",f.optString("id")));
                     choice.setAllCaps(false);choice.setTextSize(12);choice.setMaxLines(2);choice.setEllipsize(android.text.TextUtils.TruncateAt.END);choice.setPadding(u.dp(2),u.dp(2),u.dp(2),u.dp(2));
-                    choice.setContentDescription("Open flat "+f.optString("label"));holder.removeView(choice);
-                    GridLayout.LayoutParams p=new GridLayout.LayoutParams();p.width=0;p.height=u.dp(82);p.columnSpec=GridLayout.spec(GridLayout.UNDEFINED,1f);p.setMargins(u.dp(3),u.dp(3),u.dp(3),u.dp(3));grid.addView(choice,p);
+                    choice.setGravity(android.view.Gravity.CENTER);choice.setTextAlignment(android.view.View.TEXT_ALIGNMENT_CENTER);choice.setIcon(null);choice.setMinWidth(0);choice.setMinimumWidth(0);choice.setInsetTop(0);choice.setInsetBottom(0);
+                    choice.setContentDescription("Open flat "+f.optString("label")+", "+state);holder.removeView(choice);
+                    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,u.dp(82),1f);p.setMargins(u.dp(3),u.dp(3),u.dp(3),u.dp(3));row.addView(choice,p);
                 }
+                // Keep the last row's tiles the same width as full rows.
+                while(row!=null&&row.getChildCount()<3){android.view.View spacer=new android.view.View(h.activity());LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(0,u.dp(82),1f);sp.setMargins(u.dp(3),u.dp(3),u.dp(3),u.dp(3));row.addView(spacer,sp);}
                 if(count==0)u.empty(list,R.drawable.ic_building,arr.length()==0?"No flats configured":"No matching flats","Try another flat, resident or block.");
             };
             search.addTextChangedListener(new android.text.TextWatcher() {
@@ -1509,7 +1528,7 @@ import java.util.*;
             if("ALTERNATIVE".equals(s)) {
                 u.kv(timing,"Proposed start",val(e,"offeredStart"));
                 u.kv(timing,"Proposed end",val(e,"offeredEnd"));
-                if(h.client().account().optString("id").equals(e.optString("createdBy")))u.button(b,"Accept alternative",R.drawable.ic_check,true,()->decision(e,"ACCEPT","I accept the offered spaces and times."));
+                if(h.isAdmin()||h.client().account().optString("id").equals(e.optString("createdBy")))u.button(b,h.isAdmin()&&!h.client().account().optString("id").equals(e.optString("createdBy"))?"Accept alternative for the family":"Accept alternative",R.drawable.ic_check,true,()->decision(e,"ACCEPT","I accept the offered spaces and times."));
             }
             if(h.isAdmin()&&"PENDING".equals(s)) {
                 u.button(b,"Approve booking",R.drawable.ic_check,true,()->decision(e,"APPROVE","Approved"));

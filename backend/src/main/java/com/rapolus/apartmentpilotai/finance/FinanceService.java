@@ -117,12 +117,19 @@ import org.springframework.transaction.annotation.Transactional;
         return db.rows("select f.id as flat_id,f.label as flat_label,sum(b.amount+b.late_fee-coalesce((select sum(p.amount) from ap_payment p where p.tenant_id=b.tenant_id and p.bill_id=b.id and p.status='APPROVED' and not exists(select 1 from ap_payment_reversal rv where rv.payment_id=p.id)),0)) as outstanding,count(*) as bill_count,(select count(*) from ap_user u where u.tenant_id=f.tenant_id and u.flat_id=f.id and u.status='ACTIVE') as recipient_count from ap_bill b join ap_flat f on f.id=b.flat_id where b.tenant_id=? and b.billing_month=? and not exists(select 1 from ap_payment p where p.tenant_id=b.tenant_id and p.bill_id=b.id and p.status='PENDING') and b.amount+b.late_fee>coalesce((select sum(p.amount) from ap_payment p where p.tenant_id=b.tenant_id and p.bill_id=b.id and p.status='APPROVED' and not exists(select 1 from ap_payment_reversal rv where rv.payment_id=p.id)),0) group by f.id,f.label,f.tenant_id order by regexp_replace(f.label,'[0-9]+$',''),coalesce(substring(f.label from '([0-9]+)$')::numeric,0),f.label",a.tenantId(),Date.valueOf(month.atDay(1)));
     }
     public List<Map<String,Object>> bills(Account a,YearMonth month) {
-        String filter=a.staff()?"":" and b.flat_id=?";
-        Object[] args=a.staff()?new Object[] {
+        return bills(a,month,null);
+    }
+    /** Staff see every flat, or one flat when they ask (the "My flat" card asks for their own). Residents always
+     * see only their own flat, whatever they ask for. */
+    public List<Map<String,Object>> bills(Account a,YearMonth month,UUID requestedFlat) {
+        if(requestedFlat!=null&&!a.staff()&&!Objects.equals(requestedFlat,a.flatId()))throw ApiError.forbidden();
+        UUID scoped=a.staff()?requestedFlat:a.flatId();
+        String filter=a.staff()&&scoped==null?"":" and b.flat_id=?";
+        Object[] args=a.staff()&&scoped==null?new Object[] {
             a.tenantId(),Date.valueOf(month.atDay(1))
         }
         :new Object[] {
-            a.tenantId(),Date.valueOf(month.atDay(1)),a.flatId()
+            a.tenantId(),Date.valueOf(month.atDay(1)),scoped
         };
         return db.rows("select b.id,b.flat_id,f.label as flat_label,b.billing_month,b.amount+b.late_fee as amount,b.amount as base_amount,b.late_fee,b.kind,b.title,b.due_date,coalesce((select sum(p.amount) from ap_payment p where p.tenant_id=b.tenant_id and p.bill_id=b.id and p.status='APPROVED' and not exists(select 1 from ap_payment_reversal rv where rv.payment_id=p.id)),0) as paid,exists(select 1 from ap_payment p where p.tenant_id=b.tenant_id and p.bill_id=b.id and p.status='PENDING') as in_review from ap_bill b join ap_flat f on f.id=b.flat_id where b.tenant_id=? and b.billing_month=?"+filter+" order by regexp_replace(f.label,'[0-9]+$',''),coalesce(substring(f.label from '([0-9]+)$')::numeric,0),f.label",args);
     }
@@ -174,10 +181,10 @@ import org.springframework.transaction.annotation.Transactional;
         :new Object[] {
             a.tenantId(),scopedFlat
         };
-        return db.rows("select p.id,p.bill_id,f.label as flat_label,b.billing_month,p.amount,p.mode,p.reference,p.paid_on,p.note,p.status,p.reason,p.receipt_number,p.reviewed_at,exists(select 1 from ap_payment_reversal rv where rv.payment_id=p.id) as reversed from ap_payment p join ap_bill b on b.id=p.bill_id and b.tenant_id=p.tenant_id join ap_flat f on f.id=b.flat_id and f.tenant_id=p.tenant_id where p.tenant_id=?"+(scopedFlat==null?"":" and b.flat_id=?")+" order by p.submitted_at desc",args);
+        return db.rows("select p.id,p.bill_id,f.label as flat_label,b.billing_month,p.amount,p.mode,p.reference,p.paid_on,p.note,p.status,p.reason,p.receipt_number,p.reviewed_at,(p.status='APPROVED' and p.reviewed_by=p.submitted_by) as self_approved,exists(select 1 from ap_payment_reversal rv where rv.payment_id=p.id) as reversed from ap_payment p join ap_bill b on b.id=p.bill_id and b.tenant_id=p.tenant_id join ap_flat f on f.id=b.flat_id and f.tenant_id=p.tenant_id where p.tenant_id=?"+(scopedFlat==null?"":" and b.flat_id=?")+" order by p.submitted_at desc",args);
     }
     public Map<String,Object> payment(Account a,UUID id) {
-        var p=db.one("select p.id,p.bill_id,b.flat_id,f.label as flat_label,b.billing_month,p.amount,p.mode,p.reference,p.paid_on,p.note,p.status,p.reason,p.receipt_number,p.submitted_at,p.reviewed_at,p.submitted_by,u.name as reviewed_by,exists(select 1 from ap_payment_reversal rv where rv.payment_id=p.id) as reversed from ap_payment p join ap_bill b on b.id=p.bill_id and b.tenant_id=p.tenant_id join ap_flat f on f.id=b.flat_id and f.tenant_id=p.tenant_id left join ap_user u on u.id=p.reviewed_by and u.tenant_id=p.tenant_id where p.tenant_id=? and p.id=?",a.tenantId(),id);
+        var p=db.one("select p.id,p.bill_id,b.flat_id,f.label as flat_label,b.billing_month,p.amount,p.mode,p.reference,p.paid_on,p.note,p.status,p.reason,p.receipt_number,p.submitted_at,p.reviewed_at,p.submitted_by,u.name as reviewed_by,(p.status='APPROVED' and p.reviewed_by=p.submitted_by) as self_approved,exists(select 1 from ap_payment_reversal rv where rv.payment_id=p.id) as reversed from ap_payment p join ap_bill b on b.id=p.bill_id and b.tenant_id=p.tenant_id join ap_flat f on f.id=b.flat_id and f.tenant_id=p.tenant_id left join ap_user u on u.id=p.reviewed_by and u.tenant_id=p.tenant_id where p.tenant_id=? and p.id=?",a.tenantId(),id);
         if(!a.staff()&&!Objects.equals(a.flatId(),p.get("flatId")))throw ApiError.forbidden();
         p.put("canAttach", "PENDING".equals(p.get("status"))&&(a.staff()||a.id().equals(p.get("submittedBy"))));
         p.remove("submittedBy");
@@ -196,8 +203,8 @@ import org.springframework.transaction.annotation.Transactional;
             if(p.get("status").equals("REJECTED"))throw ApiError.conflict("A selected payment was rejected. Refresh the list.");
             if(p.get("status").equals("APPROVED"))continue;
             // Idempotent retry, never posts another receipt.
-            // Two-person rule: whoever submitted a payment (from the server session) cannot approve it. The whole batch fails.
-            if(a.id().equals(p.get("submittedBy")))throw ApiError.conflict("You submitted a selected payment. Another Admin or Treasurer must approve it. No payments were approved.");
+            // Owner decision (2026-12-24): any Admin or Treasurer may approve any payment, their own included.
+            // Such approvals are marked "Self-approved" in the audit log and on the receipt instead of being refused.
             if(!p.get("mode").equals("CASH")&&db.count("select count(*) from ap_settings where tenant_id=? and proof_required=true",a.tenantId())>0&&db.count("select count(*) from ap_file where tenant_id=? and parent_kind='PAYMENT' and parent_id=?",a.tenantId(),id)==0)throw ApiError.conflict("A selected payment requires proof before approval.");
             checkOpening(a.tenantId(),LocalDate.parse(p.get("paidOn").toString()));
             UUID bill=(UUID)p.get("billId");
@@ -209,7 +216,8 @@ import org.springframework.transaction.annotation.Transactional;
             UUID id=(UUID)p.get("id");
             String receipt="AP-"+id.toString().toUpperCase(Locale.ROOT);
             db.update("update ap_payment set status='APPROVED',reviewed_by=?,reviewed_at=now(),receipt_number=? where tenant_id=? and id=?",a.id(),receipt,a.tenantId(),id);
-            db.audit(a.tenantId(),a.actorId(),"PAYMENT_APPROVED",id,"Pending","Approved "+p.get("amount"));
+            boolean self=a.id().equals(p.get("submittedBy"));
+            db.audit(a.tenantId(),a.actorId(),"PAYMENT_APPROVED",id,"Pending",(self?"Self-approved ":"Approved ")+p.get("amount"));
             db.notify(a.tenantId(),(UUID)p.get("submittedBy"),"RECEIPT:"+id,"Payment approved","Your maintenance receipt is ready.","receipt:"+id);
             db.rows("select u.id from ap_user u join ap_bill b on b.tenant_id=u.tenant_id and b.flat_id=u.flat_id where b.id=? and u.tenant_id=? and u.status='ACTIVE'",p.get("billId"),a.tenantId()).forEach(u->db.notify(a.tenantId(),(UUID)u.get("id"),"RECEIPT:"+id,"Payment approved","Your maintenance receipt is ready.","receipt:"+id));
         }
@@ -224,7 +232,7 @@ import org.springframework.transaction.annotation.Transactional;
         db.notify(a.tenantId(),(UUID)p.get("submittedBy"),"REJECTED:"+id,"Payment needs correction",reason,"payment:"+id);
     }
     public Map<String,Object> receipt(Account a,UUID id) {
-        var p=db.one("select p.id,p.bill_id,p.amount,p.mode,p.paid_on,p.receipt_number,p.reviewed_at,b.flat_id,f.label as flat_label,b.billing_month,t.name as apartment_name,u.name as approved_by,exists(select 1 from ap_payment_reversal rv where rv.payment_id=p.id) as reversed from ap_payment p join ap_bill b on b.id=p.bill_id join ap_flat f on f.id=b.flat_id join ap_tenant t on t.id=p.tenant_id join ap_user u on u.id=p.reviewed_by where p.tenant_id=? and p.id=? and p.status='APPROVED'",a.tenantId(),id);
+        var p=db.one("select p.id,p.bill_id,p.amount,p.mode,p.paid_on,p.receipt_number,p.reviewed_at,b.flat_id,f.label as flat_label,b.billing_month,t.name as apartment_name,u.name as approved_by,(p.reviewed_by=p.submitted_by) as self_approved,exists(select 1 from ap_payment_reversal rv where rv.payment_id=p.id) as reversed from ap_payment p join ap_bill b on b.id=p.bill_id join ap_flat f on f.id=b.flat_id join ap_tenant t on t.id=p.tenant_id join ap_user u on u.id=p.reviewed_by where p.tenant_id=? and p.id=? and p.status='APPROVED'",a.tenantId(),id);
         if(!a.staff()&&!Objects.equals(a.flatId(),p.get("flatId")))throw ApiError.forbidden();
         return p;
     }

@@ -223,6 +223,36 @@ import java.time.*;
         commands.audit(a,"ACCESS_ENDED",id,"Active",reason);
         return Map.of("ok",true,"message","Old access ended. Invite and verify the new resident; flat bills stay with the flat.");
     }
+    /** The flat an Admin or Treasurer lives in (or none). One login per flat still holds: a flat already held by
+     * someone else cannot be chosen. Bills stay with the flat, so changing it later moves no money. */
+    public Map<String,Object> myFlat(Account a) {
+        a.requireStaff();
+        var row=db.one("select u.flat_id,f.label as flat_label from ap_user u left join ap_flat f on f.tenant_id=u.tenant_id and f.id=u.flat_id where u.tenant_id=? and u.id=?",a.tenantId(),a.id());
+        Map<String,Object> out=new LinkedHashMap<>();
+        out.put("flatId",row.get("flatId"));
+        out.put("flatLabel",row.get("flatLabel"));
+        out.put("choices",db.rows("select f.id,f.label,f.block from ap_flat f where f.tenant_id=? and f.active=true and not exists(select 1 from ap_user u where u.tenant_id=f.tenant_id and u.flat_id=f.id and u.status in ('ACTIVE','PENDING') and u.id<>?) order by regexp_replace(f.label,'[0-9]+$',''),coalesce(substring(f.label from '([0-9]+)$')::numeric,0),f.label",a.tenantId(),a.id()));
+        return out;
+    }
+    @Transactional public Map<String,Object> setMyFlat(Account a,Map<String,Object> p) {
+        a.requireStaff();
+        if(a.system())throw ApiError.forbidden();
+        db.lockTenant(a.tenantId());
+        UUID flat=V.optionalId(p,"flatId");
+        var before=db.one("select u.flat_id,f.label as flat_label from ap_user u left join ap_flat f on f.tenant_id=u.tenant_id and f.id=u.flat_id where u.tenant_id=? and u.id=?",a.tenantId(),a.id());
+        if(Objects.equals(flat==null?null:flat.toString(),before.get("flatId")==null?null:before.get("flatId").toString()))return myFlat(a);
+        String label=null;
+        if(flat!=null) {
+            var f=db.find("select label,active from ap_flat where tenant_id=? and id=?",a.tenantId(),flat).orElseThrow(ApiError::missing);
+            if(!Boolean.TRUE.equals(f.get("active")))throw ApiError.conflict("This flat is not active. Choose another flat.");
+            var holder=db.find("select name from ap_user where tenant_id=? and flat_id=? and status in ('ACTIVE','PENDING') and id<>? limit 1",a.tenantId(),flat,a.id());
+            if(holder.isPresent())throw ApiError.conflict("Flat "+f.get("label")+" already has an account ("+holder.get().get("name")+"). Choose your own flat.");
+            label=f.get("label").toString();
+        }
+        db.update("update ap_user set flat_id=? where tenant_id=? and id=?",flat,a.tenantId(),a.id());
+        commands.audit(a,"MY_FLAT_CHANGED",a.id(),before.get("flatLabel")==null?"No flat":before.get("flatLabel").toString(),label==null?"No flat":label);
+        return myFlat(a);
+    }
     @Transactional public Object profile(Account a,Map<String,Object> p) {
         String name=V.text(p,"name",80),email=V.opt(p,"email",120);
         if(!email.isBlank()&&!email.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+"))throw new IllegalArgumentException("Invalid email.");

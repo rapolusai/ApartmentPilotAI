@@ -108,7 +108,7 @@ class DomainFixesIntegrationTest {
         for(int i=0; i<kv.length; i+=2)m.put((String)kv[i],kv[i+1]);
         return m;
     }
-    @Test void submitterCannotApproveOwnPaymentAndWholeBatchFails() throws Exception {
+    @Test void adminAndTreasurerMayApproveTheirOwnPaymentsMarkedSelfApproved() throws Exception {
         var admin=register();
         var resident=member(admin,"A-101",false);
         var treasurer=member(admin,"A-104",true);
@@ -116,27 +116,109 @@ class DomainFixesIntegrationTest {
         String residentPayment=pay(bills.get("A-101"),500,resident.token());
         String adminPayment=pay(bills.get("A-102"),500,admin.token());
         String treasurerPayment=pay(bills.get("A-103"),500,treasurer.token());
-        var self=call("POST","/payments/approve",Map.of("paymentIds",List.of(adminPayment),"verified",true),admin.token());
-        assertEquals(409,self.status());
-        assertTrue(self.body().get("message").asText().contains("Another Admin or Treasurer must approve it"));
+        // Owner decision 2026-12-24: no second approver is needed, for the Admin or the Treasurer.
         var batch=call("POST","/payments/approve",Map.of("paymentIds",List.of(residentPayment,adminPayment),"verified",true),admin.token());
-        assertEquals(409,batch.status(),"One self-submitted payment fails the whole batch");
-        assertEquals(0,db.count("select count(*) from ap_payment where tenant_id=? and status='APPROVED'",admin.tenant()),"Nothing was partially approved");
-        assertEquals(0,audits(admin,"PAYMENT_APPROVED"));
-        assertEquals(409,call("POST","/payments/approve",Map.of("paymentIds",List.of(treasurerPayment),"verified",true),treasurer.token()).status(),"Treasurer cannot approve their own payment either");
-        var ok=call("POST","/payments/approve",Map.of("paymentIds",List.of(residentPayment,adminPayment),"verified",true),treasurer.token());
-        assertEquals(200,ok.status(),ok.body().toString());
-        assertEquals(2,ok.body().get("approved").asInt());
-        assertEquals(1,call("POST","/payments/approve",Map.of("paymentIds",List.of(treasurerPayment),"verified",true),admin.token()).body().get("approved").asInt(),"Admin approves the Treasurer's payment");
+        assertEquals(200,batch.status(),batch.body().toString());
+        assertEquals(2,batch.body().get("approved").asInt());
+        var own=call("POST","/payments/approve",Map.of("paymentIds",List.of(treasurerPayment),"verified",true),treasurer.token());
+        assertEquals(200,own.status(),own.body().toString());
+        assertEquals(1,own.body().get("approved").asInt());
+        assertTrue(call("GET","/payments/"+adminPayment,null,admin.token()).body().get("selfApproved").asBoolean());
+        assertTrue(call("GET","/receipts/"+adminPayment,null,admin.token()).body().get("selfApproved").asBoolean());
+        assertTrue(call("GET","/receipts/"+treasurerPayment,null,treasurer.token()).body().get("selfApproved").asBoolean());
+        assertFalse(call("GET","/receipts/"+residentPayment,null,resident.token()).body().get("selfApproved").asBoolean());
+        assertEquals(2,db.count("select count(*) from ap_audit where tenant_id=? and action='PAYMENT_APPROVED' and after_value like 'Self-approved%'",admin.tenant()));
         var retry=call("POST","/payments/approve",Map.of("paymentIds",List.of(adminPayment),"verified",true),admin.token());
-        assertEquals(200,retry.status(),"Retry of an already approved payment by its submitter is unchanged");
+        assertEquals(200,retry.status(),"Retry of an already approved payment is unchanged");
         assertEquals(1,retry.body().get("alreadyApproved").asInt());
         // The submitter may still reject (withdraw) their own pending entry.
         String second=pay(bills.get("A-105"),100,admin.token());
         assertEquals(200,call("POST","/payments/"+second+"/reject",Map.of("reason","Entered by mistake"),admin.token()).status());
-        // Database guard (V12) refuses a self-approval that bypasses the service.
+        // The V12 database check is gone (V19), so a direct self-approval is stored too.
         String third=pay(bills.get("A-105"),100,admin.token());
-        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,()->db.update("update ap_payment set status='APPROVED',reviewed_by=submitted_by,reviewed_at=now() where id=?",UUID.fromString(third)));
+        assertEquals(1,db.update("update ap_payment set status='APPROVED',reviewed_by=submitted_by,reviewed_at=now(),receipt_number='AP-'||upper(id::text) where id=?",UUID.fromString(third)));
+        // Residents still cannot approve anything.
+        String fourth=pay(bills.get("A-101"),100,resident.token());
+        assertEquals(403,call("POST","/payments/approve",Map.of("paymentIds",List.of(fourth),"verified",true),resident.token()).status());
+    }
+    @Test void adminChoosesOwnFlatAndPaysLikeAFamily() throws Exception {
+        var admin=register();
+        var resident=member(admin,"A-101",false);
+        var flats=flats(admin);
+        var mine=call("GET","/ops/my-flat",null,admin.token());
+        assertEquals(200,mine.status(),mine.body().toString());
+        assertTrue(mine.body().get("flatId").isNull());
+        List<String> choices=new ArrayList<>();
+        mine.body().get("choices").forEach(c->choices.add(c.get("label").asText()));
+        assertEquals(List.of("A-102","A-103","A-104","A-105"),choices,"A flat held by a family is not offered");
+        // A flat held by someone else is refused with the holder's name; an unknown flat is not found.
+        var taken=call("POST","/ops/my-flat",Map.of("flatId",flats.get("A-101").toString()),admin.token());
+        assertEquals(409,taken.status());
+        assertTrue(taken.body().get("message").asText().contains("Synthetic A-101"));
+        assertEquals(404,call("POST","/ops/my-flat",Map.of("flatId",UUID.randomUUID().toString()),admin.token()).status());
+        assertEquals(403,call("POST","/ops/my-flat",Map.of("flatId",flats.get("A-103").toString()),resident.token()).status(),"Residents cannot move flats");
+        var set=call("POST","/ops/my-flat",Map.of("flatId",flats.get("A-102").toString()),admin.token());
+        assertEquals(200,set.status(),set.body().toString());
+        assertEquals("A-102",set.body().get("flatLabel").asText());
+        assertEquals(flats.get("A-102").toString(),call("GET","/me",null,admin.token()).body().get("flatId").asText(),"Takes effect at once");
+        assertEquals(1,audits(admin,"MY_FLAT_CHANGED"));
+        assertEquals(200,call("POST","/ops/my-flat",Map.of("flatId",flats.get("A-102").toString()),admin.token()).status());
+        assertEquals(1,audits(admin,"MY_FLAT_CHANGED"),"Choosing the same flat again changes nothing");
+        // The flat now counts as taken: the join list hides it and the Flats list shows the Admin there.
+        String code=call("POST","/invites",Map.of("requestKey",key()),admin.token()).body().get("code").asText();
+        List<String> joinable=new ArrayList<>();
+        call("GET","/auth/invites/"+code,null,null).body().get("flats").forEach(f->joinable.add(f.get("label").asText()));
+        assertFalse(joinable.contains("A-102"));
+        assertEquals("ADMIN",call("GET","/ops/flats/"+flats.get("A-102"),null,admin.token()).body().get("role").asText());
+        // My flat card: the Admin's own bill only; residents cannot ask for another flat.
+        var bills=bills(admin);
+        var own=call("GET","/bills?month="+MONTH+"&flatId="+flats.get("A-102"),null,admin.token());
+        assertEquals(200,own.status(),own.body().toString());
+        assertEquals(1,own.body().size());
+        assertEquals("A-102",own.body().get(0).get("flatLabel").asText());
+        assertEquals(5,call("GET","/bills?month="+MONTH,null,admin.token()).body().size(),"Without the filter staff still see every flat");
+        assertEquals(403,call("GET","/bills?month="+MONTH+"&flatId="+flats.get("A-102"),null,resident.token()).status());
+        assertEquals(1,call("GET","/bills?month="+MONTH+"&flatId="+flats.get("A-101"),null,resident.token()).body().size());
+        // Pays and approves their own bill; the receipt says so.
+        String payment=pay(bills.get("A-102"),2000,admin.token());
+        assertEquals(1,call("POST","/payments/approve",Map.of("paymentIds",List.of(payment),"verified",true),admin.token()).body().get("approved").asInt());
+        var receipt=call("GET","/receipts/"+payment,null,admin.token()).body();
+        assertEquals("A-102",receipt.get("flatLabel").asText());
+        assertTrue(receipt.get("selfApproved").asBoolean());
+        // Inactive flats cannot be chosen; clearing works and old bills stay with the flat.
+        db.update("update ap_flat set active=false where id=?",flats.get("A-104"));
+        assertEquals(409,call("POST","/ops/my-flat",Map.of("flatId",flats.get("A-104").toString()),admin.token()).status());
+        var cleared=call("POST","/ops/my-flat",Map.of("flatId",""),admin.token());
+        assertEquals(200,cleared.status(),cleared.body().toString());
+        assertTrue(cleared.body().get("flatId").isNull());
+        assertEquals(1,call("GET","/bills?month="+MONTH+"&flatId="+flats.get("A-102"),null,admin.token()).body().size());
+        // The Treasurer can choose a flat too.
+        var treasurer=member(admin,"A-103",true);
+        assertEquals("A-103",call("GET","/ops/my-flat",null,treasurer.token()).body().get("flatLabel").asText());
+    }
+    @Test void adminCanResetAnotherAdminsPinButNotTheirOwnHere() throws Exception {
+        var admin=register();
+        var other=member(admin,"A-101",false);
+        assertEquals(200,call("POST","/ops/members/"+other.id()+"/role",Map.of("role","ADMIN"),admin.token()).status());
+        var reset=call("POST","/members/"+other.id()+"/reset-pin",Map.of("pin","602918"),admin.token());
+        assertEquals(200,reset.status(),reset.body().toString());
+        assertEquals(200,call("POST","/auth/login",Map.of("mobile",db.one("select mobile from ap_user where id=?",other.id()).get("mobile"),"pin","602918","role","ADMIN"),null).status());
+        assertEquals(400,call("POST","/members/"+admin.id()+"/reset-pin",Map.of("pin","602918"),admin.token()).status());
+    }
+    @Test void adminAcceptsTheOfferedBookingTimeForAFamily() throws Exception {
+        var admin=register();
+        var resident=member(admin,"A-101",false);
+        String hall=call("POST","/ops/resources",Map.of("name","Hall","kind","SPACE","capacity",1,"requestKey",key()),admin.token()).body().get("id").asText();
+        Instant start=Instant.now().plus(Duration.ofDays(3)).truncatedTo(java.time.temporal.ChronoUnit.HOURS);
+        var booking=call("POST","/ops/bookings",Map.of("acceptRules",true,"start",start.toString(),"end",start.plus(Duration.ofHours(2)).toString(),"items",List.of(Map.of("resourceId",hall,"quantity",1)),"title","Birthday","eventType","BIRTHDAY","guests",10,"requestKey",key()),resident.token());
+        assertEquals(200,booking.status(),booking.body().toString());
+        String id=booking.body().get("id").asText();
+        Instant later=start.plus(Duration.ofDays(1));
+        var offer=call("POST","/ops/bookings/"+id+"/decision",Map.of("action","OFFER","revision",call("GET","/ops/bookings/"+id,null,admin.token()).body().get("revision").asInt(),"start",later.toString(),"end",later.plus(Duration.ofHours(2)).toString(),"items",List.of(Map.of("resourceId",hall,"quantity",1)),"note","Hall busy that day","requestKey",key()),admin.token());
+        assertEquals(200,offer.status(),offer.body().toString());
+        var accept=call("POST","/ops/bookings/"+id+"/decision",Map.of("action","ACCEPT","revision",call("GET","/ops/bookings/"+id,null,admin.token()).body().get("revision").asInt(),"requestKey",key()),admin.token());
+        assertEquals(200,accept.status(),accept.body().toString());
+        assertEquals("APPROVED",call("GET","/ops/bookings/"+id,null,resident.token()).body().get("status").asText());
     }
     @Test void privateParkingOwnerDetailsAreHiddenFromOtherResidents() throws Exception {
         var admin=register();

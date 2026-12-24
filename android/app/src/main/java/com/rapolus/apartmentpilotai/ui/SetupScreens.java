@@ -304,8 +304,26 @@ public final class SetupScreens {
             get("/ops/flats",fr-> {
                 JSONArray flats=(JSONArray)fr;
                 blockPicker(blocks);
-                new FlatGenerator(h,u,b,blocks,flats,this::saveBlocksAndFlats,()->completeAll(FLAT_KEYS,0,h::refreshPage)).show();
+                new FlatGenerator(h,u,b,blocks,flats,this::saveBlocksAndFlats,()->completeAll(FLAT_KEYS,0,this::afterFlats)).show();
             });
+        });
+    }
+    /** Once the flats exist, the Admin says which flat they live in (or none), then moves on to maintenance. */
+    private void afterFlats() {
+        boolean linked=!h.client().account().isNull("flatId")&&!h.client().account().optString("flatId").isEmpty();
+        if(linked||h.pageDraft("setup-myflat").optBoolean("answered")) {
+            h.refreshPage();
+            return;
+        }
+        b.removeAllViews();
+        h.pageTitle("Setup");
+        b.addView(u.text("Your flat",22,true,R.color.ap_ink));
+        u.gap(b,4);
+        b.addView(u.text("One login does both: you manage the apartment and pay for your own flat.",13,false,R.color.ap_sub));
+        u.gap(b,14);
+        MyFlat.picker(h,b,"Next",()-> {
+            h.savePageDraft("setup-myflat",obj("answered",true));
+            h.refreshPage();
         });
     }
     private List<String> draftBlockNames(JSONArray existing) {
@@ -387,7 +405,7 @@ public final class SetupScreens {
                 h.resetCommandKey();
                 h.clearPageDraft("setup-flats");
                 h.clearPageDraft("setup-blocks");
-                completeAll(FLAT_KEYS,0,h::refreshPage);
+                completeAll(FLAT_KEYS,0,this::afterFlats);
             }));
         });
     }

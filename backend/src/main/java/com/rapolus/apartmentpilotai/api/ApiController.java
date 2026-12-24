@@ -146,8 +146,8 @@ import org.springframework.transaction.annotation.Transactional;
         RateGate.enforce(gate.count("maintenance-reminder:"+a.id()),10);
         return finance.sendReminders(a,YearMonth.parse(month),r.requestKey());
     }
-    @GetMapping("/bills") Object bills(@AuthenticationPrincipal Account a,@RequestParam String month) {
-        return finance.bills(a,YearMonth.parse(month));
+    @GetMapping("/bills") Object bills(@AuthenticationPrincipal Account a,@RequestParam String month,@RequestParam(required=false) UUID flatId) {
+        return finance.bills(a,YearMonth.parse(month),flatId);
     }
     @GetMapping("/bills/{id}") Object bill(@AuthenticationPrincipal Account a,@PathVariable UUID id) {
         return finance.bill(a,id);

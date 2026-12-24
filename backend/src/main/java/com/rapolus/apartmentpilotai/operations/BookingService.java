@@ -223,7 +223,8 @@ import java.time.*;
             db.update("update ap_booking set offered_start=?,offered_end=? where id=?",V.sql(offeredStart),V.sql(offeredEnd),id);
             status="ALTERNATIVE";
         } else if(action.equals("ACCEPT")) {
-            if(!a.id().equals(b.get("createdBy")))throw ApiError.forbidden();
+            // The family that asked accepts the offered time; the Admin may accept it for them (owner decision 2026-12-24).
+            if(!a.id().equals(b.get("createdBy"))&&!a.role().equals("ADMIN"))throw ApiError.forbidden();
             if(!status.equals("ALTERNATIVE"))throw ApiError.conflict("No alternative is waiting.");
             start=Instant.parse(b.get("offeredStart").toString());
             end=Instant.parse(b.get("offeredEnd").toString());

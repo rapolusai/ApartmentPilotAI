@@ -105,7 +105,7 @@ class AccountDeletionIntegrationTest {
     }
 
     @Test void migrationV13AddsDeletionColumnsWithoutTouchingExistingRows() {
-        assertEquals("18",db.one("select max(version::int)::text as v from flyway_schema_history where success").get("v"));
+        assertEquals("19",db.one("select max(version::int)::text as v from flyway_schema_history where success").get("v"));
         assertEquals(1,db.count("select count(*) from information_schema.columns where table_name='ap_user' and column_name='deleted_at'"));
         assertEquals(1,db.count("select count(*) from information_schema.tables where table_name='ap_deletion_request'"));
     }

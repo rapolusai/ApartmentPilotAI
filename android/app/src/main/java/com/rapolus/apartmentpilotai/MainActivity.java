@@ -1299,6 +1299,7 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
                     flats.add(bill.optString("flatId"));
                     if(Ui.decimal(bill.opt("paid")).compareTo(Ui.decimal(bill.opt("amount")))>=0)paid.add(bill.optString("flatId"));
                 }
+                myFlatCard(bills);
                 BigDecimal billed=Ui.decimal(j.opt("billed")),collected=Ui.decimal(j.opt("collectedForBills"));
                 int percent=billed.signum()==0?0:collected.multiply(BigDecimal.valueOf(100)).divide(billed,0,java.math.RoundingMode.HALF_UP).intValue();
                 LinearLayout hero=ui.hero(content,monthLabel()+" collection",Ui.money(collected),"of "+Ui.money(billed)+" billed");
@@ -1323,6 +1324,36 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
             });
         }
         );
+    }
+    /** Admin or Treasurer who lives here: their own flat's due, Pay and receipts, above the apartment figures. */
+    private void myFlatCard(JSONArray bills)throws JSONException {
+        String flat=api.account().isNull("flatId")?"":api.account().optString("flatId");
+        if(flat.isEmpty())return;
+        JSONObject own=null;
+        for(int i=0;i<bills.length();i++) {
+            JSONObject bill=bills.getJSONObject(i);
+            if(flat.equals(bill.optString("flatId"))&&"MAINTENANCE".equals(bill.optString("kind","MAINTENANCE"))){own=bill;break;}
+        }
+        LinearLayout card=ui.card(content);
+        if(own==null) {
+            card.addView(ui.text("My flat",12,true,R.color.ap_sub));
+            card.addView(ui.text("No "+monthLabel()+" bill for your flat yet.",13,false,R.color.ap_ink));
+            ui.button(card,"My receipts",R.drawable.ic_receipt,false,()->go("history","flat:"+flat));
+            return;
+        }
+        JSONObject bill=own;
+        BigDecimal due=Ui.decimal(bill.opt("amount")).subtract(Ui.decimal(bill.opt("paid")));
+        String state=due.signum()<=0?"Paid":bill.optBoolean("inReview")?"In review":"Unpaid";
+        card.addView(ui.text("My flat · "+bill.optString("flatLabel"),12,true,R.color.ap_sub));
+        card.addView(ui.text(Ui.money(due),26,true,R.color.ap_ink));
+        card.addView(ui.text(monthLabel()+" maintenance · "+state,12,false,due.signum()<=0?R.color.ap_green:R.color.ap_sub));
+        ui.gap(card,8);
+        if(due.signum()>0&&!bill.optBoolean("inReview"))ui.button(card,"Pay my maintenance",R.drawable.ic_wallet,true,()-> {
+            paymentRequestKey=UUID.randomUUID().toString();
+            go("mark-paid",bill.optString("id"));
+        });
+        else if(bill.optBoolean("inReview"))ui.button(card,"Review my payment",R.drawable.ic_clock,true,()->go("bill",bill.optString("id")));
+        ui.button(card,"My receipts",R.drawable.ic_receipt,false,()->go("history","flat:"+flat));
     }
     private String monthLabel() {return YearMonth.parse(month).format(DateTimeFormatter.ofPattern("MMMM",Locale.ENGLISH));}
     private void homeMetric(LinearLayout parent,String label,String value,String route,int icon,int fill,int ink) {
@@ -1855,6 +1886,10 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
         }
         );
     }
+    /** "Self-approved" when the person who entered the payment also approved it (allowed for Admin and Treasurer). */
+    private static String approvedBy(JSONObject p) {
+        return p.optString("approvedBy")+(p.optBoolean("selfApproved")?" · Self-approved":"");
+    }
     private void receipt() {
         header("Digital receipt");
         request("GET","/receipts/"+id,null,r-> {
@@ -1868,7 +1903,7 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
             ui.kv(c,"Month",p.optString("billingMonth").length()>=7?YearMonth.parse(p.optString("billingMonth").substring(0,7)).format(DateTimeFormatter.ofPattern("MMMM uuuu",Locale.ENGLISH)):p.optString("billingMonth"));
             ui.kv(c,"Mode",pretty(p.optString("mode")));
             ui.kv(c,"Paid on",com.rapolus.apartmentpilotai.data.DateText.day(p.optString("paidOn")));
-            ui.kv(c,"Approved by",p.optString("approvedBy"));
+            ui.kv(c,"Approved by",approvedBy(p));
             // The receipt number stays on one line, shrinking a little if the screen is narrow.
             TextView receiptNo=ui.text(p.optString("receiptNumber"),12,false,R.color.ap_sub);
             receiptNo.setMaxLines(1);
@@ -1896,7 +1931,7 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
         rows.add(new String[]{"Billing month",com.rapolus.apartmentpilotai.data.ReportText.month(p.optString("billingMonth"))});
         rows.add(new String[]{"Paid using",pretty(p.optString("mode"))});
         rows.add(new String[]{"Paid on",com.rapolus.apartmentpilotai.data.DateText.day(p.optString("paidOn"))});
-        rows.add(new String[]{"Approved by",p.optString("approvedBy")});
+        rows.add(new String[]{"Approved by",approvedBy(p)});
         rows.add(new String[]{"Receipt number",p.optString("receiptNumber")});
         com.rapolus.apartmentpilotai.ui.ReportPdf.Doc doc=new com.rapolus.apartmentpilotai.ui.ReportPdf.Doc(p.optString("apartmentName"),"Maintenance receipt",com.rapolus.apartmentpilotai.data.ReportText.month(p.optString("billingMonth")),p.optString("receiptNumber"))
             .amount("Amount received",com.rapolus.apartmentpilotai.data.ReportText.amount(p.opt("amount")),reversed?"REVERSED":"PAID",reversed)
@@ -2063,7 +2098,7 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
             } else if("ACTIVE".equals(m.optString("status"))&&"RESIDENT".equals(m.optString("role"))) {
                 ui.button(content,"Assign treasurer",R.drawable.ic_shield,false,()->ui.confirm("Grant financial access?","Treasurer can approve payments, add expenses and view financial records. Existing sessions are revoked.","Grant access",()->request("POST","/members/"+id+"/treasurer",json(),x->render())));
             }
-            if(admin()&&"ACTIVE".equals(m.optString("status"))&&("RESIDENT".equals(m.optString("role"))||"TREASURER".equals(m.optString("role"))))
+            if(admin()&&"ACTIVE".equals(m.optString("status"))&&!id.equals(api.account().optString("id")))
                 ui.button(content,"Reset PIN",R.drawable.ic_key,false,()->go("member-pin",id));
         }
         );
