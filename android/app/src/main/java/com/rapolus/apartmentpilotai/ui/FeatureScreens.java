@@ -318,6 +318,11 @@ import java.util.*;
         }
         );
     }
+    /** Opens WhatsApp (or the browser if it is missing) with the message typed; the user presses Send. */
+    private void openWhatsApp(JSONObject share) {
+        String url="https://wa.me/"+share.optString("to")+"?text="+Uri.encode(share.optString("text"));
+        safe(()->h.activity().startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url))));
+    }
     private void safe(Runnable fn) {
         try {
             fn.run();
@@ -1035,7 +1040,7 @@ import java.util.*;
         get("/ops/settings",r-> {
             JSONObject x=(JSONObject)r;
             u.note(b,"When someone reports an issue, the technician saved for that type (for example the lift technician for a Lift issue) gets a WhatsApp message with the apartment name, address, where the problem is, the problem, priority and the Admin's name and number. Residents' phone numbers are not sent.");
-            if(!x.optBoolean("whatsappReady"))u.note(b,"WhatsApp sending is not set up on the ApartmentCare server yet. You can turn this on now; messages start once it is set up.");
+            if(!x.optBoolean("whatsappReady"))u.note(b,"Automatic sending is not set up on the ApartmentCare server yet. Until then, when someone reports an issue, WhatsApp opens on their phone with the message ready, and they press Send.");
             Ui.Fields f=h.newFields();
             f.check("techAlerts","Send WhatsApp alerts to technicians automatically",x.optBoolean("techAlerts"));
             submit("Save",()->write("/ops/settings/alerts",obj("techAlerts",f.checked("techAlerts")),z->go("vendors")));
@@ -1189,7 +1194,13 @@ import java.util.*;
             } catch(JSONException e) {
                 throw new IllegalArgumentException(e);
             }
-            write("/ops/tickets",payload,r->go("ticket",((JSONObject)r).getString("id")));
+            write("/ops/tickets",payload,r-> {
+                JSONObject created=(JSONObject)r;
+                go("ticket",created.getString("id"));
+                // WhatsApp Business sending isn't set up: open WhatsApp with the message ready for the reporter to send.
+                JSONObject share=created.optJSONObject("whatsappShare");
+                if(share!=null)openWhatsApp(share);
+            });
         }
         );
         if(kind.equals("ISSUE"))get("/ops/tickets?kind=ISSUE",r-> {
@@ -1217,6 +1228,12 @@ import java.util.*;
                 String phone=tech.optString("phone");
                 com.google.android.material.button.MaterialButton call=u.button(b,"Call "+techLabel(tech.optString("type")).toLowerCase(Locale.ROOT)+" · "+tech.optString("name"),R.drawable.ic_phone,true,()->safe(()->h.activity().startActivity(new Intent(Intent.ACTION_DIAL,Uri.fromParts("tel",phone,null)))));
                 call.setMinHeight(u.dp(54));
+            }
+            JSONObject share=t.optJSONObject("whatsappShare");
+            if(share!=null) {
+                String who="Admin".equals(share.optString("role"))?"the Admin":share.optString("name");
+                com.google.android.material.button.MaterialButton wa=u.button(b,"Send to "+who+" on WhatsApp",R.drawable.ic_bell,false,()->openWhatsApp(share));
+                wa.setMinHeight(u.dp(50));
             }
             if(t.optBoolean("technicianAlerted"))u.note(b,"The technician has been alerted on WhatsApp.");
             JSONArray techAlerts=t.optJSONArray("techAlerts");
