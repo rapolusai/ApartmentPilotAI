@@ -2237,7 +2237,7 @@ import java.util.*;
         pick(f,"mode","Mode",new String[] {
             "CASH","UPI","BANK_TRANSFER","CHEQUE"
         }
-        ,"UPI");
+        ,"CASH");
         submit("Save received income",()->write("/ops/income",obj("title",f.get("title"),"amount",amount(f,"amount"),"receivedOn",f.get("receivedOn"),"mode",f.get("mode")),r->go("income")));
     }
     private void expense() {
@@ -2267,7 +2267,7 @@ import java.util.*;
             pick(f,"mode","Payment mode",new String[] {
                 "CASH","UPI","BANK_TRANSFER","CHEQUE"
             }
-            ,x.optString("mode","UPI"));
+            ,x.optString("mode","CASH"));
             f.field("notes","Notes",val(x,"notes"),TEXT);
             f.check("paid","Payment completed",false);
             f.check("visibleToResidents","Visible to residents",x.optBoolean("public",true));
@@ -3048,7 +3048,7 @@ import java.util.*;
         pick(f,"mode","Payment mode",new String[] {
             "CASH","UPI","BANK_TRANSFER","CHEQUE"
         }
-        ,"UPI");
+        ,"CASH");
         f.field("notes","Notes · optional","",TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         f.check("paid","Payment completed",false);
         f.check("visibleToResidents","Visible to residents when paid",true);

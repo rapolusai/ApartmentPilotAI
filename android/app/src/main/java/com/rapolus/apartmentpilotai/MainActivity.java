@@ -1517,11 +1517,12 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
             JSONObject b=(JSONObject)r;
             formStart();
             fields.field("amount","Amount paid",Ui.decimal(b.opt("amount")).subtract(Ui.decimal(b.opt("paid"))).toPlainString(),MONEY);
+            // Cash first, so it is the default: most apartments collect cash.
             fields.select("mode","Paid using",new String[] {
-                "UPI","Cash","Bank transfer","Cheque"
+                "Cash","UPI","Bank transfer","Cheque"
             }
             ,new String[] {
-                "UPI","CASH","BANK_TRANSFER","CHEQUE"
+                "CASH","UPI","BANK_TRANSFER","CHEQUE"
             }
             );
             fields.field("reference","Transaction reference · required except cash","",TEXT);
