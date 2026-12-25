@@ -2129,16 +2129,18 @@ import java.util.*;
         title("Opening cash balance");
         get("/ops/settings",r-> {
             JSONObject x=(JSONObject)r;
-            if(!x.isNull("openingDate")) {
+            boolean set=!x.isNull("openingDate");
+            if(set) {
                 details(x,"openingDate","Opening date","openingAmount","Opening amount");
-                u.note(b,"Already set. Corrections must be recorded as documented income/expense.");
-                return;
+                if(!x.isNull("openingCorrectedAt")&&!x.optString("openingCorrectedAt").isEmpty())u.note(b,"Corrected on "+x.optString("openingCorrectedAt").substring(0,10)+" (was "+x.optString("openingPrevious")+"). Every change is kept in the activity log.");
+                u.note(b,"Missed it or entered it wrong? Change it below. Reports will use the new amount.");
             }
             Ui.Fields f=h.newFields();
-            f.field("amount","Opening bank + cash","0",MONEY);
-            f.field("date","As of YYYY-MM-DD · first day of month",YearMonth.now().atDay(1).toString(),TEXT);
+            String amt=set?new java.math.BigDecimal(x.optString("openingAmount","0")).stripTrailingZeros().toPlainString():"0";
+            f.field("amount","Opening bank + cash",amt,MONEY);
+            f.field("date","As of YYYY-MM-DD · first day of month",set?x.optString("openingDate"):YearMonth.now().atDay(1).toString(),TEXT);
             u.note(b,"Use a reconciled starting balance. Do not include money recorded separately as received payments.");
-            submit("Confirm opening balance",()->u.confirm("Set opening balance once?",f.get("date")+" · ₹"+f.get("amount"),"Confirm",()->write("/ops/opening",obj("amount",amount(f,"amount"),"date",f.get("date")),z->go("reports"))));
+            submit(set?"Change opening balance":"Confirm opening balance",()->u.confirm(set?"Change opening balance?":"Set opening balance?",f.get("date")+" · ₹"+f.get("amount")+(set?"\nThe old amount is kept in the activity log.":""),"Confirm",()->write("/ops/opening",obj("amount",amount(f,"amount"),"date",f.get("date")),z->go("reports"))));
         }
         );
     }
