@@ -1328,7 +1328,10 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
     /** Admin or Treasurer who lives here: their own flat's due, Pay and receipts, above the apartment figures. */
     private void myFlatCard(JSONArray bills)throws JSONException {
         String flat=api.account().isNull("flatId")?"":api.account().optString("flatId");
-        if(flat.isEmpty())return;
+        if(flat.isEmpty()) {
+            askMyFlat();
+            return;
+        }
         JSONObject own=null;
         for(int i=0;i<bills.length();i++) {
             JSONObject bill=bills.getJSONObject(i);
@@ -1354,6 +1357,19 @@ public final class MainActivity extends AppCompatActivity implements FeatureHost
         });
         else if(bill.optBoolean("inReview"))ui.button(card,"Review my payment",R.drawable.ic_clock,true,()->go("bill",bill.optString("id")));
         ui.button(card,"My receipts",R.drawable.ic_receipt,false,()->go("history","flat:"+flat));
+    }
+    /** An Admin or Treasurer with no flat is asked on Home until they pick one or say they only manage the apartment. */
+    private void askMyFlat() {
+        JSONArray seen=setupState==null?null:setupState.optJSONArray("tipsSeen");
+        if(seen==null)return;
+        for(int i=0;i<seen.length();i++)if(com.rapolus.apartmentpilotai.ui.MyFlat.NONE_TIP.equals(seen.optString(i)))return;
+        LinearLayout card=ui.card(content);
+        card.addView(ui.text("Do you live in this apartment?",16,true,R.color.ap_ink));
+        ui.gap(card,4);
+        card.addView(ui.text("Choose your flat to see and pay your own maintenance here.",12,false,R.color.ap_sub));
+        ui.gap(card,8);
+        ui.button(card,"Choose my flat",R.drawable.ic_home,true,()->go("my-flat"));
+        ui.button(card,"No, I only manage it",R.drawable.ic_check,false,()->request("POST","/setup/tips/"+com.rapolus.apartmentpilotai.ui.MyFlat.NONE_TIP+"/seen",new JSONObject(),r->render()));
     }
     private String monthLabel() {return YearMonth.parse(month).format(DateTimeFormatter.ofPattern("MMMM",Locale.ENGLISH));}
     private void homeMetric(LinearLayout parent,String label,String value,String route,int icon,int fill,int ink) {
