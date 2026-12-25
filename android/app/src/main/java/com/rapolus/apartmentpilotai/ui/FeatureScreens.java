@@ -1268,7 +1268,9 @@ import java.util.*;
                     u.kv(w,"WhatsApp · "+x.optString("name"),st.equals("SENT")?"Sent "+when:st.equals("PENDING")?"Sending…":"Not sent");
                     if(st.equals("FAILED")&&!val(x,"error").isEmpty())u.note(w,val(x,"error"));
                 }
-                if(!java.util.Arrays.asList("RESOLVED","CLOSED").contains(t.optString("status")))u.button(w,"Send WhatsApp again",R.drawable.ic_bell,false,()->write("/ops/tickets/"+id+"/alert",obj(),x->h.refreshPage()));
+                // Server sending needs WhatsApp Business (Meta). Until then the "Send to ... on WhatsApp" button above,
+                // which opens WhatsApp on this phone, is the way to send, so this button would only queue a message that never goes.
+                if(t.optBoolean("techAlertsReady")&&!java.util.Arrays.asList("RESOLVED","CLOSED").contains(t.optString("status")))u.button(w,"Send WhatsApp again",R.drawable.ic_bell,false,()->write("/ops/tickets/"+id+"/alert",obj(),x->h.refreshPage()));
             }
             LinearLayout c=card();
             c.addView(u.text(t.optString("description"),14,false,R.color.ap_sub));
