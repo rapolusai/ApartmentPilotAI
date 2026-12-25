@@ -20,6 +20,12 @@ import java.math.*;
     public Map<String,Object> settings(Account a) {
         var s=new LinkedHashMap<>(c.settings(a));
         s.put("whatsappReady",alerts.ready());
+        if(a.staff()) {
+            // The opening balance can be corrected later by an Admin; the latest correction is shown beside it.
+            var fix=db.rows("select created_at,before_value from ap_audit where tenant_id=? and action='OPENING_CASH_CHANGED' order by created_at desc limit 1",a.tenantId());
+            s.put("openingCorrectedAt",fix.isEmpty()?null:String.valueOf(fix.get(0).get("createdAt")));
+            s.put("openingPrevious",fix.isEmpty()?null:fix.get(0).get("beforeValue"));
+        }
         if(!a.staff())return Map.of("payee",s.get("payee"),"upi",s.get("upi"),"bank",s.get("bank"),"account",s.get("account"),"ifsc",s.get("ifsc"),"bookingRules",s.get("bookingRules"),"expensesVisible",s.get("expensesVisible"),"proofRequired",s.get("proofRequired"));
         return s;
     }
@@ -95,15 +101,22 @@ import java.math.*;
         var s=c.settings(a);
         LocalDate date=V.date(p,"date");
         if(date.getDayOfMonth()!=1||date.isAfter(V.today()))throw new IllegalArgumentException("Use the first day of a current or earlier month.");
-        if(s.get("openingDate")!=null)throw ApiError.conflict("Opening cash is already set. Record a documented adjustment as income/expense instead.");
-        var first=db.one("select min(d) as first_date from(select paid_on d from ap_payment where tenant_id=? and status='APPROVED' union all select paid_on from ap_expense where tenant_id=? and paid=true union all select received_on from ap_income where tenant_id=?) x",a.tenantId(),a.tenantId(),a.tenantId()).get("firstDate");
-        if(first!=null&&date.isAfter(LocalDate.parse(first.toString())))throw new IllegalArgumentException("Opening date must not follow existing cash entries.");
-        // One-time, irreversible entry: a missing amount must not silently become 0.00. An explicit 0 is allowed.
+        Object first=firstCashDate(a.tenantId());
+        boolean change=s.get("openingDate")!=null;
+        // An Admin may correct a missed or wrong opening balance at any time. Every change keeps the old value in
+        // the audit log, and the date may never move past money that is already recorded.
+        if(first!=null&&date.isAfter(LocalDate.parse(first.toString())))throw new IllegalArgumentException("Opening date must not be after the first recorded payment, expense or income ("+first+").");
+        // A missing amount must not silently become 0.00. An explicit 0 is allowed.
         if(p.get("amount")==null||String.valueOf(p.get("amount")).isBlank())throw new IllegalArgumentException("Enter the opening cash amount (0 is allowed).");
         BigDecimal amount=V.zeroMoney(p,"amount");
         db.update("update ap_settings set opening_amount=?,opening_date=? where tenant_id=?",amount,V.sql(date),a.tenantId());
-        c.audit(a,"OPENING_CASH_SET",a.tenantId(),null,date+" · "+amount);
+        if(change)c.audit(a,"OPENING_CASH_CHANGED",a.tenantId(),s.get("openingDate")+" · "+s.get("openingAmount"),date+" · "+amount);
+        else c.audit(a,"OPENING_CASH_SET",a.tenantId(),null,date+" · "+amount);
         return Map.of("ok",true);
+    }
+    /** Earliest approved payment, paid expense or income; null while no money has been recorded. */
+    private Object firstCashDate(java.util.UUID t) {
+        return db.one("select min(d) as first_date from(select paid_on d from ap_payment where tenant_id=? and status='APPROVED' union all select paid_on from ap_expense where tenant_id=? and paid=true union all select received_on from ap_income where tenant_id=?) x",t,t,t).get("firstDate");
     }
     public List<Map<String,Object>> overrides(Account a) {
         a.requireStaff();

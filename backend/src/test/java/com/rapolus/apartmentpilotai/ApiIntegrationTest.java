@@ -95,6 +95,9 @@ class ApiIntegrationTest {
         var rule=call("POST","/billing/rules",Map.of("amount",2500,"effective",java.time.YearMonth.now().toString(),"billingDay",1,"dueDay",10),token);
         assertEquals(200,rule.status(),rule.body().toString());
         assertEquals(200,call("POST","/ops/opening",Map.of("date",java.time.YearMonth.now().atDay(1).toString(),"amount",0),token).status());
+        // The automatic Rs 0 can still be corrected while no money is recorded.
+        assertEquals(200,call("POST","/ops/opening",Map.of("date",java.time.YearMonth.now().atDay(1).toString(),"amount",15000),token).status());
+        assertEquals(0,new java.math.BigDecimal("15000").compareTo(call("GET","/ops/settings",null,token).body().get("openingAmount").decimalValue()));
         assertEquals(200,call("POST","/setup/later/old_dues",Map.of(),token).status());
         for(String k:List.of("payment","maintenance","late_fee","opening_balance","old_dues")) {
             var done=call("POST","/setup/steps/"+k+"/complete",Map.of(),token);
@@ -143,6 +146,8 @@ class ApiIntegrationTest {
         call("POST","/billing/generate?month="+month,null,admin.token());
         var bills=call("GET","/bills?month="+month,null,token).body();
         assertEquals(1,bills.size(),"Resident sees only their own flat bill");
+        String opening=YearMonth.now(ZoneId.of("Asia/Kolkata")).atDay(1).toString();
+        assertEquals(200,call("POST","/ops/opening",Map.of("date",opening,"amount",1000),admin.token()).status());
         String payKey=key();
         Map<String,Object> payment=Map.of("billId",bills.get(0).get("id").asText(),"amount",2000,"mode","UPI","reference","UTR"+payKey.substring(0,8),"paidOn",LocalDate.now(ZoneId.of("Asia/Kolkata")).toString(),"requestKey",payKey);
         var submitted=call("POST","/payments",payment,token);
@@ -154,6 +159,13 @@ class ApiIntegrationTest {
         assertEquals(1,approved.body().get("approved").asInt());
         assertEquals(1,call("POST","/payments/approve",Map.of("paymentIds",List.of(id),"verified",true),admin.token()).body().get("alreadyApproved").asInt());
         assertEquals(200,call("GET","/receipts/"+id,null,token).status());
+        // A missed opening balance can still be corrected after money is recorded, and the correction is shown.
+        assertEquals(200,call("POST","/ops/opening",Map.of("date",opening,"amount",5000),admin.token()).status());
+        var settings=call("GET","/ops/settings",null,admin.token()).body();
+        assertEquals(0,new java.math.BigDecimal("5000").compareTo(settings.get("openingAmount").decimalValue()));
+        assertFalse(settings.get("openingCorrectedAt").isNull());
+        assertTrue(settings.get("openingPrevious").asText().endsWith("1000.00"),settings.toString());
+        assertEquals(403,call("POST","/ops/opening",Map.of("date",opening,"amount",1),token).status(),"Residents cannot change it");
     }
     @Test void residentMonthlyReportWorksBeforeSettingsRowExists() throws Exception {
         var admin=register();

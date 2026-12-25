@@ -456,7 +456,7 @@ public final class SetupScreens {
         String rem=!s.has("reminders")||s.optBoolean("reminders")?"reminders on":"reminders off";
         optionRow(c,"Late fee & reminders",late+" · "+rem,"Change","late");
         boolean opened=!text(s,"openingDate").isEmpty();
-        optionRow(c,"Starting money",opened?Ui.money(s.opt("openingAmount"))+" from "+text(s,"openingDate"):"Start fresh · ₹0",opened?"":"Change","opening");
+        optionRow(c,"Starting money",opened?Ui.money(s.opt("openingAmount"))+" from "+text(s,"openingDate"):"Start fresh · ₹0","Change","opening");
         CheckBox owe=new CheckBox(u.c);
         owe.setText("Some flats owe money from before (add it after setup)");
         owe.setTextSize(u.sp(13));
@@ -1184,22 +1184,17 @@ public final class SetupScreens {
     private void openingBalance() {
         get("/ops/settings",r-> {
             JSONObject s=(JSONObject)r;
-            if(!text(s,"openingDate").isEmpty()) {
-                LinearLayout c=u.card(b);
-                u.kv(c,"Existing balance",Ui.money(s.opt("openingAmount"))+" on "+text(s,"openingDate"));
-                primary(b,"Continue",()->stepDone("opening_balance"));
-                return;
-            }
+            boolean set=!text(s,"openingDate").isEmpty();
             LinearLayout c=u.card(b);
             c.addView(u.text("How much money does the association have today?",14,true,R.color.ap_ink));
             u.gap(c,4);
             c.addView(u.text("Cash in hand plus the bank balance. Reports and the cashbook start from this amount.",12,false,R.color.ap_sub));
             u.gap(c,12);
             Ui.Fields f=new Ui.Fields(u,c);
-            f.field("amount","Amount (₹)","",MONEY);
+            f.field("amount","Amount (₹)",set?new java.math.BigDecimal(text(s,"openingAmount")).stripTrailingZeros().toPlainString():"",MONEY);
             f.limit("amount",12);
-            String date=YearMonth.now(ZoneId.of("Asia/Kolkata")).atDay(1).toString();
-            u.note(b,"This is counted from "+date+". It can be set only once; later corrections are recorded as income or expense.");
+            String date=set?text(s,"openingDate"):YearMonth.now(ZoneId.of("Asia/Kolkata")).atDay(1).toString();
+            u.note(b,"This is counted from "+date+". If you skip it, ₹0 is used. You can change it later in Settings › Opening balance.");
             primary(b,"Save & continue",()-> {
                 java.math.BigDecimal amount;
                 try {
