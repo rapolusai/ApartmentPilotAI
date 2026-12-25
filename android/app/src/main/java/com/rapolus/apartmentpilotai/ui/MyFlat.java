@@ -8,7 +8,9 @@ import java.util.*;
  * they see and pay their own maintenance. Used at the end of the setup flats screen and from My profile.
  * The server lists only flats nobody else holds and re-checks the choice.
  */
-final class MyFlat {
+public final class MyFlat {
+    /** Tip key saved when the Admin or Treasurer says they do not live here. */
+    public static final String NONE_TIP="myflat-none";
     private MyFlat() {
     }
     static void picker(FeatureHost h,LinearLayout parent,String saveLabel,Runnable done) {
@@ -77,6 +79,8 @@ final class MyFlat {
                     JSONObject account=h.client().account();
                     account.put("flatId",saved.isNull("flatId")?JSONObject.NULL:saved.optString("flatId"));
                     h.client().updateAccount(account);
+                    // "I only manage it" is remembered on the server, so Home stops asking on every phone.
+                    if(saved.isNull("flatId"))h.client().call("POST","/setup/tips/"+NONE_TIP+"/seen",new JSONObject(),(y,e)-> { });
                     done.run();
                 });
             });
