@@ -244,6 +244,13 @@ class TechAlertIntegrationTest {
         assertEquals("91"+admin.mobile(),plumbing.get("whatsappShare").get("to").asText());
         assertEquals("Admin",plumbing.get("whatsappShare").get("role").asText());
         assertEquals("919111111111",call("GET","/ops/tickets/"+plumbing.get("id").asText(),null,admin.token()).body().get("whatsappShare").get("to").asText());
+        // Once WhatsApp Business is set up the server sends by itself, so the app no longer asks anyone to send.
+        ready=true;
+        var auto=call("POST","/ops/tickets",Map.of("kind","ISSUE","title","Lift again","category","Lift","scope","ALL","description","x","priority","NORMAL","requestKey",key()),resident).body();
+        assertNull(auto.get("whatsappShare"),"API ready: sent automatically, the app must not open WhatsApp after saving");
+        assertEquals(1,db.count("select count(*) from ap_tech_alert where ticket_id=?::uuid",auto.get("id").asText()));
+        // The optional button on the issue page stays.
+        assertEquals("919848012345",call("GET","/ops/tickets/"+auto.get("id").asText(),null,resident).body().get("whatsappShare").get("to").asText());
     }
     @Test void hourlyCapStopsFloods() throws Exception {
         var admin=register();

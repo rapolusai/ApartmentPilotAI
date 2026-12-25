@@ -69,7 +69,9 @@ import java.time.*;
         alerts.queue(a,id,false);
         c.remember(a,"TICKET_CREATE",p,id);
         c.audit(a,"TICKET_CREATED",id,null,title);
-        var share=alerts.share(a,id);
+        // Once WhatsApp Business is set up the server sends in the background, so the app must not open WhatsApp
+        // after saving. The issue page still offers the optional "Send on WhatsApp" button.
+        var share=alerts.ready()?null:alerts.share(a,id);
         return share==null?Map.of("id",id):Map.of("id",id,"whatsappShare",share);
     }
     /** Staff "Send again": queues a fresh WhatsApp alert to the matching technicians. */
